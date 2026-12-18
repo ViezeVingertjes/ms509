@@ -59,6 +59,12 @@ This installer updates the application only. It retains the existing languages, 
 
 LCD previews rendered from the firmware at 128 × 64 pixels and enlarged for readability.
 
+## Vehicle compatibility
+
+The application has passed USB installation and simulated diagnostic tests on the M45PE16 build. Vehicle coverage is still unverified. A successful USB update confirms the installation only.
+
+[See what was tested](FIRMWARE.md#validation-coverage) or [report a vehicle result](https://github.com/ViezeVingertjes/ms509/issues/new?template=vehicle.yml). Successful scans and connection failures are both useful.
+
 ## Connection diagnostics
 
 The browser handles PC mode and adapter reconnection. The installer reuses a single previously authorized adapter and port. Disconnect other FTDI devices first.

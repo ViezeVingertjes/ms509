@@ -1,0 +1,50 @@
+name: Vehicle compatibility report
+description: Share a successful connection, a failure or a reading that looks wrong.
+title: "[Vehicle] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Leave out VINs, number plates, device serials, locations and personal information. Please omit raw logs and unredacted photos.
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version shown at startup
+      placeholder: "v1.6.1"
+    validations:
+      required: true
+  - type: input
+    id: vehicle
+    attributes:
+      label: Year, make, model, engine and fuel type
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened?
+      options:
+        - Connected and the readings I checked looked correct
+        - Connected but readings were missing or unexpected
+        - Connected and then lost communication
+        - Could not connect
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: protocol
+    attributes:
+      label: Protocol, time to connect and number of responding modules, if known
+      description: Leave unknown details out. A protocol seen during the search may be an unsuccessful attempt.
+  - type: textarea
+    id: observations
+    attributes:
+      label: What did the scanner display?
+      description: Include menu path, engine state and exact values with units. For a failed connection, include the last message. For a successful test, list the screens you checked.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Independent comparison, if available
+      description: Include the reference tool, selected module and comparable readings. Mention any changes in operating conditions between checks.

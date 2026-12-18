@@ -102,9 +102,27 @@ Page zero begins with the language count. Each nine-byte record stores a languag
 
 Read My Car can read an optional alternate directory at page 0x167F and an additional code index at 0x1700 when their markers match. The public flasher leaves U12 alone. Never assume unused pages on another unit are erased. Recordings, settings and identifiers can be device-specific. Do not share full memory dumps.
 
+## Validation coverage
+
+| Check | Evidence for v1.6.1 | Remaining validation |
+| --- | --- | --- |
+| M45PE16 hardware | The Linux updater entered PC mode from Home, received 954 acknowledgements and read back version ID `9A` after restart. | This verifies startup and the Home response. It does not read back the flash contents. |
+| Recovery | The emulator checked LEFT, USB entry, version queries and malformed commands. The user previously tested browser restore and reinstall on Linux. | A physical LEFT test and browser restore on this specific version remain unverified. Windows browser operation is unverified. |
+| Vehicle connection | Simulated search order, directed and broadcast CAN replies, segmented packets and missing sources. | Test actual CAN, ISO 9141-2, KWP fast and slow initialization and J1850 PWM and VPW separately. No vehicle family has been verified on this version. |
+| Diagnostics | Simulated multi-module status, sensor discovery, calibration, snapshot selection, stale data and retry behavior. | Compare actual code lists, readiness, sensor readings and freeze frames against an independent tool. |
+
+### Comparing a scan
+
+1. Use a parked vehicle and the scanner alone. Record the firmware version, engine state, connection time, confirmed protocol and module count when available.
+2. Check System Status and Read Codes. Keep stored and pending codes separate. If multiple modules respond, record which module supplied each result.
+3. For Live Data, record the displayed units and a few stable readings. For Freeze Frame, compare the same module and snapshot on both tools. A missing snapshot is a valid observation.
+4. Repeat with an independent reader under comparable conditions. Report discrepancies with both readings. A changing value or different unit alone is inconclusive.
+
+Use read-only functions. Do not clear codes, trigger component tests or interrupt the vehicle link to reproduce a fault. [Report results](https://github.com/ViezeVingertjes/ms509/issues/new?template=vehicle.yml) without identifiers.
+
 ## Test sensor discovery
 
-With Python 3, GNU objcopy and ucsim_51 on PATH, run `python3 test_discovery.py`. This runs the application image in an 8051 emulator with simulated replies. It checks wrong pages, short replies, frame numbers, retry limits and the full eight-page map without opening USB. It also checks directed and broadcast CAN replies, source order, the nine-entry limit and Live Data formatting with custom or missing calibration.
+With Python 3, GNU objcopy and ucsim_51 on PATH, run `python3 test_discovery.py`. This runs the application image in an 8051 emulator with simulated replies. It checks wrong pages, short replies, frame numbers, retry limits and the full eight-page map without opening USB. It verifies the image checksum, startup version, Home response, LEFT and USB entry. It also checks directed and broadcast CAN replies, source order, the nine-entry limit and Live Data formatting with custom or missing calibration.
 
 ## Verify the flasher
 

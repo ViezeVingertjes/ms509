@@ -1,5 +1,6 @@
 """Exercise the MS509 discovery loop in uCsim. No serial port or scanner needed."""
 
+import hashlib
 import re
 import subprocess
 import tempfile
@@ -10,6 +11,9 @@ def application():
     (image,) = (Path(__file__).parent / "docs").glob("Read-My-Car-*.bin")
     data = image.read_bytes()
     assert len(data) == 61056
+    reference = (image.parent.parent / "FIRMWARE.md").read_text()
+    row, = [line for line in reference.splitlines() if image.name in line]
+    assert hashlib.sha256(data).hexdigest() in row, "Release image checksum mismatch"
     key = bytes.fromhex("99417657e87fbf7e")
     slots = (0, 11, 4, 15, 1, 10, 5, 14)
     out = bytearray()
@@ -276,3 +280,46 @@ for count, source in [(0, 232), (1, 233), (1, 232)]:
     else:
         assert "2d 2d " in result and "0x05bc 01 " in result
 print("Missing and mismatched replies cannot reuse a buffered reading")
+
+
+def home_input(rom, key=0x7F, packet=b""):
+    """Drive the Home dispatcher. Stop at PC entry before any bootloader code."""
+    mem = rom.copy()
+    # Stub the keypad and UART transmit. Redirect the UART data register
+    # read to an emulator byte, keeping the receive flag and parser intact.
+    mem[0xD2E0:0xD2E3] = bytes([0x7F, key, 0x22])
+    mem[0xEE54:0xEE57] = bytes.fromhex("8f 61 22")
+    read = mem.index(bytes.fromhex("e5 99"), 0x2DF0, 0x2E40)
+    mem[read + 1] = 0x60
+    script = """set mem sfr 0x81 125
+set mem iram 0x61 0
+set mem xram 0x276 0
+break 0xc90a
+break 0x970c
+"""
+    for value in packet or [0]:
+        script += f"""set mem iram 0x60 {value}
+set mem sfr 0x98 {0x51 if packet else 0x50}
+pc 0xc92a
+step 100
+"""
+    log = simulate(mem, script + "di 0x61 0x61")
+    pc = log.count("Stop at 0x00970c")
+    assert pc + log.count("Stop at 0x00c90a") == max(1, len(packet))
+    return pc, int(re.search(r"^0x61 ([0-9a-f]{2}) ", log, re.M)[1], 16)
+
+
+root = Path(__file__).parent
+binary, = (root / "docs").glob("Read-My-Car-*.bin")
+version = binary.stem.rsplit("-v", 1)[1]
+reference = (root / "FIRMWARE.md").read_text()
+build_id = int(re.search(r"`([0-9A-F]{2})` for v" + re.escape(version) + r"\b", reference)[1], 16)
+assert new[0x2DBA:0x2DC1] == ("v" + version + "\0").encode()
+assert new[0xEBA7:0xEBB5].strip(b" \0") == ("v" + version).encode()
+assert new[0xEBB5:0xEBBB].rstrip(b"\0") == version.encode()
+assert home_input(new, key=0x7B)[0] == 1
+assert home_input(new, packet=b"\0RMC-PC?") == (0, build_id)
+assert home_input(new, packet=b"\0RMC-PC\n") == (1, 0x7B)
+for packet in (b"\0RMC-PC", b"\0RMC-PX\n", b"\0RMC-PCX", b"\0RMC-PC?\n"):
+    assert home_input(new, packet=packet)[0] == 0
+print("Home version, LEFT, automatic PC entry and malformed requests passed")
