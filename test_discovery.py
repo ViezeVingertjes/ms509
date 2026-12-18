@@ -149,3 +149,48 @@ check_can(new, sources[::-1], 0, sources[::-1])
 check_can(new, range(9), 0, range(9))
 check_can(new, range(10), 0, [])
 print("Directed CAN replies, broadcast order and source capacity passed")
+
+
+def live_value(rom, row, data, calibration):
+    """Call the formatter with a synthetic service 01 response and range cache."""
+    mem = bytearray(rom.ljust(65536, b"\xff"))
+    pid = mem[0x227 + 6 * row] & 127
+    # Look up the row, pass the code pointer and call the native formatter.
+    mem[0xFA00:0xFA0E] = bytes.fromhex(f"74{row:02x} 122a79 7bff 7f01 126da8 80fe")
+    log = simulate(
+        mem,
+        f"""
+set mem sfr 0x81 125
+set mem xram 0x600 {" ".join(map(str, calibration))}
+set mem xram 0x17a 3
+set mem xram 1 {5 + len(data)}
+set mem xram 0x29 232 0 65 {pid} {" ".join(map(str, data))}
+pc 0xfa00
+break 0xfa0c
+step 100000
+di 1 3
+dx 0x294 0x2a3""",
+    )
+    assert "Stop at 0x00fa0c" in log
+    if "0x01 4d 2b ff " in log:
+        return "--"
+    raw = bytes.fromhex(
+        "".join(re.findall(r"^0x029[4c] ((?:[0-9a-f]{2} ){8})", log, re.M))
+    )
+    assert len(raw) == 16
+    return raw.split(b"\0")[0].strip().decode()
+
+
+profile = [4, 16, 64, 77, 100, 232, 3, 3, 3]
+for row, data, normal, custom in [
+    (17, [127], "127", "383"),
+    (25, [226, 144], "580.00", "885.02"),
+    (71, [125, 0, 0, 0], "0.977", "1.953"),
+    (72, [0, 0, 125, 0], "3.906", "7.813"),
+    (115, [0, 0, 92, 64], "-35.750", "-17.875"),
+]:
+    assert live_value(new, row, data, [0] * 9) == normal
+    assert live_value(new, row, data, profile) == custom
+    assert live_value(new, row, data, profile[:5] + [233, 3, 3, 3]) == "--"
+    assert live_value(new, row, data, profile[:7] + [0, 3]) == "--"
+print("Live sensor ranges and missing calibration passed")

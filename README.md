@@ -6,11 +6,11 @@
 
 Community firmware for the **M45PE16** version of the MS509 OBD-II scanner. Diagnostics run entirely on the scanner. No phone, browser or internet connection is needed in the car.
 
-**[Open the USB flasher](https://viezevingertjes.github.io/ms509/)** | [Downloads](https://github.com/ViezeVingertjes/ms509/releases/tag/v1.4.1) | [Check compatibility](#check-your-scanner) | [Firmware reference](FIRMWARE.md)
+**[Open the USB flasher](https://viezevingertjes.github.io/ms509/)** | [Downloads](https://github.com/ViezeVingertjes/ms509/releases/tag/v1.5.0) | [Check compatibility](#check-your-scanner) | [Firmware reference](FIRMWARE.md)
 
 </div>
 
-Install Read My Car v1.4.1 or restore the original application with a USB cable and desktop Chrome or Edge. Both images are included. No MaxiLink, programmer or command line is required.
+Install Read My Car v1.5.0 or restore the original application with a USB cable and desktop Chrome or Edge. Both images are included. No MaxiLink, programmer or command line is required.
 
 > [!WARNING]
 > **Experimental.** A failed transfer can leave the scanner unusable. Only proceed if you accept that risk.
@@ -28,10 +28,11 @@ Check the marking on the small eight-pin memory chip at **U12** with all cables 
 
 1. **Connect by USB only.** Disconnect from the car. On Read My Car v1.1.0 or later, leave the scanner at Home. On stock firmware or v1.0.0, hold **LEFT** while plugging in USB. Release when the PC screen appears.
 2. **Install Read My Car.** Close serial tools and disconnect other FTDI adapters. Confirm compatibility in the [web flasher](https://viezevingertjes.github.io/ms509/) and click **Install Read My Car**. Choose the same scanner in each browser prompt. Your browser may ask for both USB and serial access. If asked, click the same button again.
-3. **Wait for restart.** Keep USB connected, the tab visible and the computer awake. A blank screen during transfer can be normal. Look for **Read My Car** and version **v1.4.1**, then check ENTER for Menu and ESC for Setup.
+3. **Wait for restart.** Keep USB connected, the tab visible and the computer awake. A blank screen during transfer can be normal. Look for **Read My Car** and version **v1.5.0**, then check ENTER for Menu and ESC for Setup.
 
 ## What changes
 
+- Live Data uses [vehicle-specific ranges](FIRMWARE.md#live-data-calibration) for manifold pressure, airflow and wideband oxygen readings when the module advertises them.
 - When several CAN modules answer, selecting one module returns its reading once. If it stays silent, the scanner retries instead of counting another module’s reply.
 - [Extended sensor labels](FIRMWARE.md#reading-the-display) distinguish measured and requested boost, identify exhaust sensors by bank and show temperature units.
 - Live Data and Freeze Frame ignore incomplete sensor lists and replies for a different page. Freeze Frame also skips readings for a different snapshot.

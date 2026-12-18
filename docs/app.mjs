@@ -1,4 +1,4 @@
-import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=14'
+import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=15'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
 let image,busy=false,adapter=null
@@ -25,7 +25,7 @@ el('download').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
 const platform=/Windows/.test(navigator.userAgent)?'Windows':/Linux/.test(navigator.userAgent)?'Linux':/Macintosh/.test(navigator.userAgent)?'macOS':'Other'
-log('Flasher 14 / '+platform+' / '+(native?'Linux helper':navigator.serial?'Web Serial':'No Web Serial'))
+log('Flasher 15 / '+platform+' / '+(native?'Linux helper':navigator.serial?'Web Serial':'No Web Serial'))
 async function choose(){
  // Linux needs a fresh FTDI connection before the program handshake.
  adapter=null

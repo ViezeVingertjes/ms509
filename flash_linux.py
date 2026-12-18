@@ -7,8 +7,8 @@ from pathlib import Path
 import time
 
 IMAGES = {
-    "rmc": ("Read-My-Car-MS509-M45PE16-v1.4.1.bin",
-            "aafd2c0127cd8beb262fd916b7c1d4c9f25118e7b948c5a687a66922cbd9265b"),
+    "rmc": ("Read-My-Car-MS509-M45PE16-v1.5.0.bin",
+            "75eee9137d88b1ee3d514c4cc68c122a14398331c1bddb09ea631bb2de0103f8"),
     "stock": ("Autel-MS509-M45PE16-Stock.bin",
               "d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df"),
 }
