@@ -151,20 +151,21 @@ check_can(new, range(10), 0, [])
 print("Directed CAN replies, broadcast order and source capacity passed")
 
 
-def live_value(rom, row, data, calibration):
-    """Call the formatter with a synthetic service 01 response and range cache."""
+def live_value(rom, row, data, calibration, service=1, cached=1):
+    """Call the formatter with a synthetic sensor response and range cache."""
     mem = bytearray(rom.ljust(65536, b"\xff"))
     pid = mem[0x227 + 6 * row] & 127
     # Look up the row, pass the code pointer and call the native formatter.
-    mem[0xFA00:0xFA0E] = bytes.fromhex(f"74{row:02x} 122a79 7bff 7f01 126da8 80fe")
+    mem[0xFA00:0xFA0E] = bytes.fromhex(f"74{row:02x} 122a79 7bff 7f{service:02x} 126da8 80fe")
     log = simulate(
         mem,
         f"""
 set mem sfr 0x81 125
 set mem xram 0x600 {" ".join(map(str, calibration))}
+set mem xram 0x609 {cached}
 set mem xram 0x17a 3
-set mem xram 1 {5 + len(data)}
-set mem xram 0x29 232 0 65 {pid} {" ".join(map(str, data))}
+set mem xram 1 {4 + service + len(data)}
+set mem xram 0x29 232 0 {64 + service} {pid} {" ".join(map(str, [0]*(service-1) + data))}
 pc 0xfa00
 break 0xfa0c
 step 100000
@@ -191,6 +192,9 @@ for row, data, normal, custom in [
 ]:
     assert live_value(new, row, data, [0] * 9) == normal
     assert live_value(new, row, data, profile) == custom
+    assert live_value(new, row, data, profile, 2, 2) == custom
+    assert live_value(new, row, data, profile, 2, 1) == normal
+    assert live_value(new, row, data, profile, 1, 2) == normal
     assert live_value(new, row, data, profile[:5] + [233, 3, 3, 3]) == "--"
     assert live_value(new, row, data, profile[:7] + [0, 3]) == "--"
 print("Live sensor ranges and missing calibration passed")

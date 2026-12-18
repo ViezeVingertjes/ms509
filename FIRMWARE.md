@@ -22,7 +22,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 
 | Image | SHA-256 |
 | --- | --- |
-| [Read My Car v1.5.0](docs/Read-My-Car-MS509-M45PE16-v1.5.0.bin) | `75eee9137d88b1ee3d514c4cc68c122a14398331c1bddb09ea631bb2de0103f8` |
+| [Read My Car v1.5.1](docs/Read-My-Car-MS509-M45PE16-v1.5.1.bin) | `d5ae14fe98a5b755e5e49e891fee92e870bb616ae081756f8eed6b152c5f02d1` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +33,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -80,9 +80,9 @@ Extended readings retain the units printed beside them when you change the main 
 
 During Live Data discovery the scanner checks which configuration PIDs the vehicle supports. It requests service 01 PID 4F for equivalence ratio, oxygen sensor voltage and current, and manifold absolute pressure. PID 50 supplies the airflow range. A zero range keeps the original conversion for that field. See [SAE J1979, May 2007, tables B60 and B61](https://yabb.autonerdz.com/yabbfiles/Attachments/1979v3.pdf#page=142).
 
-The scanner checks the reply length, service, PID, protocol and source byte. A missing or mismatched advertised range produces `--` on affected readings. Leave Live Data and reopen it to repeat discovery after a reconnect. Freeze Frame uses the original conversions. Vehicles with nonstandard ranges can show different values there.
+The scanner checks the reply length, service, PID, protocol and source byte. A missing or mismatched advertised range produces `--` on affected readings. Leave Live Data and reopen it to repeat discovery after a reconnect. Freeze Frame requests its own advertised ranges using service 02 and frame zero. Replies for other frames are ignored. If the snapshot advertises no ranges, the scanner uses standard conversions.
 
-The 168 original live sensor rows start at 0x0227. Each six-byte row stores the sensor ID, flags, label ID, formatting byte and an offset into the conversion table at code address 0x0600. The 28 pairs of constants begin at 0x0620. The 24 additional rows at 0x2BA6 keep their original 13-byte layout. The calibration cache uses nine bytes of external RAM at 0x0600, separate from code memory.
+The 168 original live sensor rows start at 0x0227. Each six-byte row stores the sensor ID, flags, label ID, formatting byte and an offset into the conversion table at code address 0x0600. The 28 pairs of constants begin at 0x0620. The 24 additional rows at 0x2BA6 keep their original 13-byte layout. The calibration cache uses ten bytes of external RAM at 0x0600, separate from code memory.
 
 ## CAN reply handling
 
