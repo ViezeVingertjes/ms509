@@ -30,9 +30,11 @@ def simulate(memory, commands):
         subprocess.run(
             ["objcopy", "-I", "binary", "-O", "ihex", binpath, hexpath], check=True
         )
+        script = Path(tmp) / "commands.txt"
+        script.write_text(commands + "\n")
         return subprocess.run(
             ["ucsim_51", "-c", "-", hexpath],
-            input=commands + "\nquit\n",
+            input=f'exec "{script}"\nquit\n',
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -97,3 +99,53 @@ for p in range(1, 7):
         assert discover(new, s, p, chain[:1]) == (bytes(chain[0][-4:]) + bytes(28), 6)
         assert discover(new, s, p, [row()[:-4] + [0] * 4]) == (bytes(32), 1)
     print("Discovery passed for protocol", p)
+
+
+def check_can(rom, sources, selected, expected, broadcast=False):
+    """Run the grouping loop on single-frame responses with distinct RPM bytes."""
+    mem = bytearray(rom.ljust(65536, b"\xff"))
+    mem[0xFA00:0xFA05] = bytes.fromhex("127ee2 80fe")
+    frames = bytes(
+        b for source in sources for b in (0, 7, source, 4, 65, 12, source, 42, 0, 0, 0)
+    )
+    log = simulate(
+        mem,
+        f"""
+set mem sfr 0x81 125
+set mem iram 0x31 {len(sources)}
+set mem iram 0x22 {8 if broadcast else 0}
+set mem xram 0x3a3 {selected}
+set mem xram 0x38f 165
+set mem xram 0 0
+fill xram 1 {len(sources)} 11
+set mem xram 0x28 {" ".join(map(str, frames))}
+pc 0xfa00
+break 0xfa03
+step 100000
+di 0x31 0x31
+dx 0x39a 0x39a
+dx 0x38f 0x38f
+dx 0x28 0x67""",
+    )
+    count = len(expected)
+    assert "Stop at 0x00fa03" in log
+    assert "0x038f a5 " in log
+    assert f"0x31 {count:02x} " in log and f"0x039a {count:02x} " in log
+    data = bytes.fromhex(
+        "".join(re.findall(r"^0x00[2-6][08] ((?:[0-9a-f]{2} ){8})", log, re.M))
+    )
+    assert len(data) == 64
+    if not expected:
+        assert data[3] == 0
+    for i, source in enumerate(expected):
+        assert data[i * 7 : i * 7 + 7] == bytes([7, source, 4, 65, 12, source, 42])
+
+
+sources = [232, 233, 234]
+check_can(new, sources, 233, [233])
+check_can(new, sources, 238, [])
+check_can(new, sources, 233, sources, broadcast=True)
+check_can(new, sources[::-1], 0, sources[::-1])
+check_can(new, range(9), 0, range(9))
+check_can(new, range(10), 0, [])
+print("Directed CAN replies, broadcast order and source capacity passed")

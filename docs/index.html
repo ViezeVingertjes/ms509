@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Autel MaxiScan MS509 USB firmware flasher | Read My Car</title>
-<meta name="description" content="Install Read My Car v1.4.0 or restore stock firmware on the Autel MaxiScan MS509 M45PE16 over USB. No MaxiLink required.">
+<meta name="description" content="Install Read My Car v1.4.1 or restore stock firmware on the Autel MaxiScan MS509 M45PE16 over USB. No MaxiLink required.">
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:860px;background:#eff4ee;color:#123631;font:17px/1.5 system-ui,sans-serif}
 header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -29,8 +29,8 @@ details{margin:16px 0}summary{cursor:pointer;font-weight:650}pre{white-space:pre
 <main><small>AUTEL MAXISCAN MS509 / M45PE16 ONLY</small>
 <h1>Update your MS509</h1>
 <p id="intro">Update over USB in desktop Chrome or Edge. Both images are included. Your scanner data stays on this computer.</p>
-<section><div id="form"><div class="row"><strong>Choose firmware</strong><select id="image" aria-label="Firmware"><option value="rmc">Read My Car v1.4.0</option><option value="stock">Restore original firmware</option></select></div>
-<a href="https://github.com/ViezeVingertjes/ms509/releases/tag/v1.4.0">Release notes and checksums</a><p id="details">Standalone diagnostics with CAN-first detection and clearer sensor labels. Existing language and code libraries stay in place.</p>
+<section><div id="form"><div class="row"><strong>Choose firmware</strong><select id="image" aria-label="Firmware"><option value="rmc">Read My Car v1.4.1</option><option value="stock">Restore original firmware</option></select></div>
+<a href="https://github.com/ViezeVingertjes/ms509/releases/tag/v1.4.1">Release notes and checksums</a><p id="details">Standalone diagnostics with CAN-first detection and clearer sensor labels. Existing language and code libraries stay in place.</p>
 <aside id="warning"><b>Experimental release.</b> Starting installation can erase the application. An interruption or wrong hardware can leave the scanner unusable. USB cannot tell the two memory chips apart.</aside>
 <ol><li>Check your <a href="https://github.com/ViezeVingertjes/ms509#check-your-scanner">MS509 version</a>. Only M45PE16 is supported. Stop if it is AT45DB161 or you are unsure.</li>
 <li id="mode">Disconnect from the vehicle. Connect USB and stay on the Read My Car home screen. For stock firmware or v1.0.0, hold <b>LEFT</b> while connecting USB to enter PC mode.</li>
@@ -55,4 +55,4 @@ details{margin:16px 0}summary{cursor:pointer;font-weight:650}pre{white-space:pre
 <noscript>Enable JavaScript to check and install firmware.</noscript>
 </section></main>
 <footer><span>Independent community project</span><a href="https://github.com/ViezeVingertjes/ms509/blob/main/FIRMWARE.md">Hardware and firmware guide</a></footer>
-<script type="module" src="app.mjs?rev=13"></script></html>
+<script type="module" src="app.mjs?rev=14"></script></html>

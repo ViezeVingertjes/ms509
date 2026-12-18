@@ -22,7 +22,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 
 | Image | SHA-256 |
 | --- | --- |
-| [Read My Car v1.4.0](docs/Read-My-Car-MS509-M45PE16-v1.4.0.bin) | `13f0e6795d5aa058559824620ca5806aca803dd5ce0afebcd31a06dd15f5fc43` |
+| [Read My Car v1.4.1](docs/Read-My-Car-MS509-M45PE16-v1.4.1.bin) | `aafd2c0127cd8beb262fd916b7c1d4c9f25118e7b948c5a687a66922cbd9265b` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +33,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -76,6 +76,12 @@ The scanner shows only the readings supported by the vehicle. A pair of dashes m
 
 Extended readings retain the units printed beside them when you change the main unit preference. The application stores these labels in nine-byte slots at 0x2CEB. The lookup routine at 0x2B59 terminates a full slot in the tenth byte of its output buffer.
 
+## CAN reply handling
+
+The grouping routine at 0x7EE2 uses the source byte of each received record. In a directed read, the selected module contributes at most one assembled message. Missing or incomplete selected replies take the retry path. In a broadcast read, the first appearance of each source determines the output order. An incomplete message can invalidate the whole broadcast batch.
+
+The source table at 0x0386 has nine entries. A tenth distinct source invalidates the batch. The output count at 0x039A and the loop count in internal RAM at 0x31 both count assembled messages. The emulator tests start after hardware reception. They cannot establish bus timing or real vehicle compatibility.
+
 ## Sensor discovery
 
 The routine at 0xBE25 clears a 32-byte support map at 0x01BD. For services 01 and 02 it checks the response service, requested page and space for all four bitmap bytes. Minimum internal lengths are 9 and 10 respectively for CAN, one byte more for legacy protocols. These are scanner buffer lengths, not CAN DLC values.
@@ -90,7 +96,7 @@ Read My Car can read an optional alternate directory at page 0x167F and an addit
 
 ## Test sensor discovery
 
-With Python 3, GNU objcopy and ucsim_51 on PATH, run `python3 test_discovery.py`. This runs the application image in an 8051 emulator with simulated replies. It checks wrong pages, short replies, frame numbers, retry limits and the full eight-page map without opening USB.
+With Python 3, GNU objcopy and ucsim_51 on PATH, run `python3 test_discovery.py`. This runs the application image in an 8051 emulator with simulated replies. It checks wrong pages, short replies, frame numbers, retry limits and the full eight-page map without opening USB. It also checks directed and broadcast CAN replies, source order and the nine-entry limit.
 
 ## Verify the flasher
 
