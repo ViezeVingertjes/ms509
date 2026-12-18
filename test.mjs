@@ -212,7 +212,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
  assert.equal(duplicate,false)
 }
 
-for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[0,undefined],[null,undefined],['slow','1.3.0']]){
+for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,undefined],[0,undefined],[null,undefined],['slow','1.3.0']]){
  let ms=0,input
  const written=[]
  const port={
@@ -229,3 +229,22 @@ for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148
  assert.deepEqual(written,Array(response==='slow'?2:expected?1:3).fill([0,82,77,67,45,80,67,63]).flat())
 }
 console.log('Duplicate reply isolation and read-only version check passed')
+
+const readText=path=>readFile(new URL(path,import.meta.url),'utf8')
+const version=files.rmc.match(/-v(\d+\.\d+\.\d+)\.bin$/)[1]
+const page=await readText('./docs/index.html')
+const app=await readText('./docs/app.mjs')
+const revision=page.match(/app\.mjs\?rev=(\d+)/)[1]
+assert.ok(app.includes('serial.mjs?rev='+revision))
+assert.ok(page.includes('Read My Car v'+version+'</option>'))
+for(const path of ['./README.md','./docs/index.html']){
+ assert.ok((await readText(path)).includes('/releases/tag/v'+version),path)
+}
+for(const path of ['./flash_linux.py','./FIRMWARE.md']){
+ const content=await readText(path)
+ for(const id of Object.keys(files)){
+  assert.ok(content.includes(files[id]),path+' '+files[id])
+  assert.ok(content.includes(hashes[id]),path+' '+id)
+ }
+}
+console.log('Installer versions, release links and published hashes agree')

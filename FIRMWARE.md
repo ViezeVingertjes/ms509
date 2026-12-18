@@ -22,7 +22,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 
 | Image | SHA-256 |
 | --- | --- |
-| [Read My Car v1.3.1](docs/Read-My-Car-MS509-M45PE16-v1.3.1.bin) | `06cb5c2050e056669e31d3fdcd30654afc1d593812cfe0b423a65a37fbf9b7c6` |
+| [Read My Car v1.4.0](docs/Read-My-Car-MS509-M45PE16-v1.4.0.bin) | `13f0e6795d5aa058559824620ca5806aca803dd5ce0afebcd31a06dd15f5fc43` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +33,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -59,6 +59,22 @@ The checksum is the low byte of the sum of the preceding 68 frame bytes. There a
 | 0xEB75 | Home screen |
 
 The original cold search tries J1850 VPW, J1850 PWM, CAN, KWP fast initialization, then slow initialization for ISO 9141-2 or KWP. Read My Car tries CAN first. A cached family can start the first pass. A second full pass remains available. This was simulated with no replies and a simulated VPW reply. Search time and false positives on vehicles remain unmeasured.
+
+## Reading the display
+
+The scanner shows only the readings supported by the vehicle. A pair of dashes means the scanner has no valid reading for that field. Zero is a measured value.
+
+| Label | Meaning |
+| --- | --- |
+| Boost kPa / B.req kPa | Measured boost pressure / boost pressure requested by the controller |
+| EGT1/2 °C | Exhaust gas temperature, bank 1, sensor 2. The first number is the bank. |
+| DPF1in / DPF1out | Particulate filter inlet / outlet temperature on bank 1 |
+| dP1 / dP2 | Pressure difference across the filter on bank 1 / bank 2 |
+| MAP A | Intake manifold absolute pressure from sensor A |
+| DEF lvl / DEF T / DEF conc | Diesel exhaust fluid level, temperature and concentration |
+| Fuel L/h | Fuel rate in litres per hour |
+
+Extended readings retain the units printed beside them when you change the main unit preference. The application stores these labels in nine-byte slots at 0x2CEB. The lookup routine at 0x2B59 terminates a full slot in the tenth byte of its output buffer.
 
 ## Sensor discovery
 
