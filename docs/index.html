@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autel MaxiScan MS509 USB firmware flasher | Read My Car</title>
+<meta name="description" content="Install Read My Car v1.0.0 or restore stock firmware on the Autel MaxiScan MS509 M45PE16 over USB. No MaxiLink required.">
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:860px;background:#eff4ee;color:#123631;font:17px/1.5 system-ui,sans-serif}
+header,footer,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+a{color:#075e51;text-underline-offset:4px}header{font-weight:750;margin:8px 0 42px}
+svg{vertical-align:middle;margin-right:8px}h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.05em;line-height:1.04;margin:10px 0 18px}
+small{font:bold 13px monospace;letter-spacing:.08em}section{background:white;border:1px solid #c9d6ce;padding:clamp(16px,4vw,32px);border-radius:20px;margin-top:24px}
+select,button{padding:13px;border-radius:10px;font:inherit;max-width:100%}select{border:1px solid #72958e;color:inherit;background:white}
+button{color:white;background:#066656;border:0;font-weight:700;cursor:pointer;width:100%}button:disabled{background:#576c67;cursor:default}
+label{display:flex;gap:12px;margin:17px 0;align-items:flex-start}input[type=checkbox]{width:21px;height:21px;accent-color:#066656;flex:none}
+aside{background:#fff1cf;padding:14px;border-radius:10px;margin:20px 0;color:#663e08}
+progress{width:100%;height:22px;accent-color:#066656}
+#meter{padding:18px;border-radius:12px;background:#e6f5ee;margin:15px 0}
+#fraction{font-weight:bold;font-variant-numeric:tabular-nums}
+#remaining{font-size:15px}#status{overflow-wrap:anywhere}
+body.busy #form{display:none}body.busy header{margin-bottom:15px}
+body.busy h1,body.busy main>p{display:none}
+body.busy section{margin-top:12px}
+footer{font-size:14px;margin:20px 0}#status{margin:10px 0;font-weight:600}li{margin:8px 0}ol{padding-left:24px}
+#reset,#test,#download{background:white;color:#075e51;border:1px solid #075e51}
+#reset:disabled,#test:disabled{opacity:.55}
+#status.error{background:#ffede6;color:#732e0a;padding:15px;border-radius:10px}
+#return{margin-top:16px}
+details{margin:16px 0}summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#eff4ee;padding:12px;font-size:14px}
+#test{margin-top:10px}#tools{margin:18px 0;border-top:1px solid #d6e0d9}
+</style>
+<header><span><svg width="48" height="32" viewBox="0 0 48 32" aria-hidden="true"><path d="M1 17H14L20 5L26 27L32 14H47" fill="none" stroke="#06856d" stroke-width="4"/></svg>Read My Car</span><a href="https://github.com/ViezeVingertjes/ms509">Project guide</a></header>
+<main><small>AUTEL MAXISCAN MS509 / M45PE16 ONLY</small>
+<h1>Update your MS509</h1>
+<p id="intro">Update over USB in desktop Chrome or Edge. Both images are included. Your scanner data stays on this computer.</p>
+<section><div id="form"><div class="row"><strong>Choose firmware</strong><select id="image" aria-label="Firmware"><option value="rmc">Read My Car v1.0.0</option><option value="stock">Restore original firmware</option></select></div>
+<a href="https://github.com/ViezeVingertjes/ms509/releases/tag/v1.0.0">Release notes and checksums</a><p id="details">CAN-first detection, reorganized menus and updated live data. Existing language and code libraries stay in place.</p>
+<aside id="warning"><b>Experimental release.</b> Selecting a port can start erasing the application. An interruption or wrong hardware can leave the scanner unusable. USB cannot tell the two memory chips apart.</aside>
+<ol><li>Check your <a href="https://github.com/ViezeVingertjes/ms509#check-your-scanner">MS509 version</a>. Only M45PE16 is supported. Stop if it is AT45DB161 or you are unsure.</li>
+<li>Disconnect from the vehicle. Hold <b>LEFT</b> while plugging in USB. Release when the PC connection screen appears.</li>
+<li id="portStep">Close other serial apps. Keep this tab open and your computer awake. Select the FTDI port for your scanner when prompted.</li></ol>
+<div id="tools" hidden>
+<p><strong>Test the connection first</strong><br>Open and close the port without sending any data. Use USB only and leave the scanner on its PC screen.</p>
+<div id="adapter" hidden><p>USB reset is optional and stays enabled for tests and installs in this tab once selected. Disconnect other FTDI adapters, then choose the same scanner in both pickers.</p>
+<button id="reset">Choose adapter for USB reset</button></div>
+<button id="test" disabled>Test serial connection</button>
+</div>
+<label><input autocomplete="off" type="checkbox" id="confirm">My MS509 is the M45PE16 version. It is in PC mode on USB only. I accept the risk.</label>
+<button disabled id="flash">Select port and install Read My Car</button>
+</div>
+<div id="meter" hidden>
+<div class="row"><strong id="phase">Connecting</strong><span id="fraction"></span></div>
+<progress id="progress" max="954" aria-label="Acknowledged firmware blocks"></progress>
+<div class="row" id="remaining"><span id="count"></span><span id="estimate"></span></div>
+</div>
+<div id="status" role="status">Checking firmware...</div>
+<details id="diagnostics">
+<summary>Connection log</summary>
+<pre id="events"></pre>
+<button id="download">Download log</button>
+<p>Timings and counts only. No device serial numbers, vehicle data or raw messages. The log stays in this tab unless you save it.</p>
+</details>
+<button id="return" hidden>Back to setup</button>
+<p><a href="https://github.com/ViezeVingertjes/ms509#linux-desktop">Linux desktop flasher and recovery guide</a></p>
+<noscript>Enable JavaScript to check and install firmware.</noscript>
+</section></main>
+<footer><span>Independent community project</span><a href="https://github.com/ViezeVingertjes/ms509/blob/main/FIRMWARE.md">Hardware and firmware guide</a></footer>
+<script type="module" src="app.mjs?rev=8"></script></html>
