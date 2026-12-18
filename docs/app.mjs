@@ -1,4 +1,4 @@
-import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=18'
+import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=19'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
 let image,busy=false,adapter=null

@@ -6,11 +6,11 @@
 
 Community firmware for the **M45PE16** version of the MS509 OBD-II scanner. Diagnostics run entirely on the scanner. No phone, browser or internet connection is needed in the car.
 
-**[Open the USB flasher](https://viezevingertjes.github.io/ms509/)** | [Downloads](https://github.com/ViezeVingertjes/ms509/releases/tag/v1.6.1) | [Check compatibility](#check-your-scanner) | [Firmware reference](FIRMWARE.md)
+**[Open the USB flasher](https://viezevingertjes.github.io/ms509/)** | [Downloads](https://github.com/ViezeVingertjes/ms509/releases/tag/v1.6.2) | [Check compatibility](#check-your-scanner) | [Firmware reference](FIRMWARE.md)
 
 </div>
 
-Install Read My Car v1.6.1 or restore the original application with a USB cable and desktop Chrome or Edge. Both images are included. No MaxiLink, programmer or command line is required.
+Install Read My Car v1.6.2 or restore the original application with a USB cable and desktop Chrome or Edge. Both images are included. No MaxiLink, programmer or command line is required.
 
 > [!WARNING]
 > **Experimental.** A failed transfer can leave the scanner unusable. Only proceed if you accept that risk.
@@ -28,9 +28,12 @@ Check the marking on the small eight-pin memory chip at **U12** with all cables 
 
 1. **Connect by USB only.** Disconnect from the car. On Read My Car v1.1.0 or later, leave the scanner at Home. On stock firmware or v1.0.0, hold **LEFT** while plugging in USB. Release when the PC screen appears.
 2. **Install Read My Car.** Close serial tools and disconnect other FTDI adapters. Confirm compatibility in the [web flasher](https://viezevingertjes.github.io/ms509/) and click **Install Read My Car**. Choose the same scanner in each browser prompt. Your browser may ask for both USB and serial access. If asked, click the same button again.
-3. **Wait for restart.** Keep USB connected, the tab visible and the computer awake. A blank screen during transfer can be normal. Look for **Read My Car** and version **v1.6.1**, then check ENTER for Menu and ESC for Setup.
+3. **Wait for restart.** Keep USB connected, the tab visible and the computer awake. A blank screen during transfer can be normal. Look for **Read My Car** and version **v1.6.2**, then check ENTER for Menu and ESC for Setup.
 
 ## What changes
+
+- Contrast defaults to 50%. Previously accepted preferences are retained. To change one, open **Setup > Contrast** and press ENTER to save.
+- Read Codes distinguishes a confirmed empty list from an incomplete read. See [code list limits](FIRMWARE.md#code-list-limits).
 
 - [System Status](FIRMWARE.md#system-status) automatically combines check-engine warnings, stored code counts and readiness results across responding modules. An unavailable summary shows `N/A`.
 - Live Data and Freeze Frame show `--` when a reading cannot be refreshed. The scanner checks for a new packet and verifies the source address on directed requests.

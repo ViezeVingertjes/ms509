@@ -22,7 +22,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 
 | Image | SHA-256 |
 | --- | --- |
-| [Read My Car v1.6.1](docs/Read-My-Car-MS509-M45PE16-v1.6.1.bin) | `f368bfa678dd977a1caff96f13988ccac25247e67eda65c63fe3f71e2e7aaeb9` |
+| [Read My Car v1.6.2](docs/Read-My-Car-MS509-M45PE16-v1.6.2.bin) | `08a846572d087cfe1d70a11c0f42a7f5139e03c3644dc75da7b4688385356f79` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +33,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -104,9 +104,9 @@ Read My Car can read an optional alternate directory at page 0x167F and an addit
 
 ## Validation coverage
 
-| Check | Evidence for v1.6.1 | Remaining validation |
+| Check | Evidence for v1.6.2 | Remaining validation |
 | --- | --- | --- |
-| M45PE16 hardware | The Linux updater entered PC mode from Home, received 954 acknowledgements and read back version ID `9A` after restart. | This verifies startup and the Home response. It does not read back the flash contents. |
+| M45PE16 hardware | The Linux updater entered PC mode from Home, received 954 acknowledgements and read back version ID `9B` after restart. | This verifies startup and the Home response. It does not read back the flash contents. |
 | Recovery | The emulator checked LEFT, USB entry, version queries and malformed commands. The user previously tested browser restore and reinstall on Linux. | A physical LEFT test and browser restore on this specific version remain unverified. Windows browser operation is unverified. |
 | Vehicle connection | Simulated search order, directed and broadcast CAN replies, segmented packets and missing sources. | Test actual CAN, ISO 9141-2, KWP fast and slow initialization and J1850 PWM and VPW separately. No vehicle family has been verified on this version. |
 | Diagnostics | Simulated multi-module status, sensor discovery, calibration, snapshot selection, stale data and retry behavior. | Compare actual code lists, readiness, sensor readings and freeze frames against an independent tool. |
@@ -146,3 +146,13 @@ After connection, the scanner requests service 01 PID 01 from each discovered mo
 The summary counts each of the 11 readiness positions once. A position is unsupported if no module supports it. If any supporting module reports it incomplete, it counts as incomplete. Complete means every supporting module reports completion. Completion alone does not establish that the vehicle will pass inspection.
 
 The scanner tries each module up to three times. It checks the source, service, PID and packet length. The summary shows N/A when replies are missing or invalid, source addresses repeat, ignition formats differ, or the total exceeds 255. Check individual modules before drawing conclusions. The summary sends no erase or actuator requests.
+
+## Code list limits
+
+Read Codes checks stored and pending replies separately. An English screen showing **Codes unconfirmed** means the scanner could not establish a complete result. Other languages show **N/A**. Check the connection and repeat the read. Do not interpret that message as a count of zero.
+
+A valid legacy status report can establish zero stored codes. Some older vehicles may remain silent when no codes are present, so silence alone is inconclusive. The scanner checks service, source on directed requests, record lengths and the CAN code count. It rejects lists above 30 entries and skips saving an unconfirmed result. See [SAE J1979, response rules and services 03 and 07](https://yabb.autonerdz.com/yabbfiles/Attachments/1979v3.pdf#page=24).
+
+## LCD contrast
+
+The display uses level 31 for 50%. Startup accepts levels 15 through 31 and defaults to 31 for values outside this range. Previously accepted levels, including the old 29% default, are indistinguishable from user selections and remain unchanged. ENTER saves a selection and ESC cancels it. Values outside the startup range last only until restart.

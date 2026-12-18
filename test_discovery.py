@@ -323,3 +323,52 @@ assert home_input(new, packet=b"\0RMC-PC\n") == (1, 0x7B)
 for packet in (b"\0RMC-PC", b"\0RMC-PX\n", b"\0RMC-PCX", b"\0RMC-PC?\n"):
     assert home_input(new, packet=packet)[0] == 0
 print("Home version, LEFT, automatic PC entry and malformed requests passed")
+
+
+def boot_contrast(rom, level):
+    """Simulate a saved LCD level, capturing the command applied at startup."""
+    mem = bytearray(rom.ljust(65536, b"\xff"))
+    mem[0xCFF2:0xCFF9] = bytes.fromhex(f"90 03 b4 74 {level:02x} f0 22")
+    mem[0xEDBA] = 0x22
+    mem[0xEE36:0xEE39] = bytes.fromhex("8f 61 22")
+    mem[0xFA00:0xFA03] = bytes.fromhex("12 e4 63")
+    log = simulate(mem, """set mem sfr 0x81 125
+pc 0xfa00
+break 0xfa03
+step 10000
+di 0x61 0x61""")
+    assert "Stop at 0x00fa03" in log
+    return int(re.search(r"^0x61 (..) ", log, re.M)[1], 16)
+
+
+for setting in (0, 14, 15, 18, 30, 31, 32, 50, 51, 255):
+    assert boot_contrast(new, setting) == (setting if 15 <= setting <= 31 else 31)
+print("LCD contrast defaults to 50% and preserves accepted settings")
+
+
+def read_codes(rom, service, count, pairs):
+    """Check the CAN code list decoder without entering the save path."""
+    mem = bytearray(rom.ljust(65536, b"\xff"))
+    mem[0xFA00:0xFA05] = bytes.fromhex(f"7f {service:02x} 12 c4 2f")
+    size = 2 + len(pairs)
+    log = simulate(mem, f"""set mem sfr 0x81 125
+fill xram 0 0x400 0
+set mem xram 0x17a 3
+set mem xram 0x39a 1
+set mem iram 0x31 1
+set mem xram 1 {size+3}
+set mem xram 0x28 7 232 {size} {service+64} {count} {' '.join(map(str,pairs))}
+pc 0xfa00
+break 0xfa05
+step 50000
+dx 0x3a9 0x3a9""")
+    assert "Stop at 0x00fa05" in log
+    return int(re.search(r"^0x03a9 (..) ", log, re.M)[1], 16)
+
+
+for service in (3, 7):
+    for n in (0, 1, 3, 30):
+        assert read_codes(new, service, n, [3, 1] * n) == n
+    assert read_codes(new, service, 2, [3, 1]) == 255
+    assert read_codes(new, service, 31, [3, 1] * 31) == 255
+print("Stored and pending CAN list lengths and limits passed")

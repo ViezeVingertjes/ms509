@@ -1,6 +1,6 @@
-export const files={rmc:'Read-My-Car-MS509-M45PE16-v1.6.1.bin',stock:'Autel-MS509-M45PE16-Stock.bin'}
+export const files={rmc:'Read-My-Car-MS509-M45PE16-v1.6.2.bin',stock:'Autel-MS509-M45PE16-Stock.bin'}
 export const hashes={
- rmc:'f368bfa678dd977a1caff96f13988ccac25247e67eda65c63fe3f71e2e7aaeb9',
+ rmc:'08a846572d087cfe1d70a11c0f42a7f5139e03c3644dc75da7b4688385356f79',
  stock:'d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df'
 }
 export async function verify(bytes,id){
@@ -97,7 +97,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt){
          await sleep(80)
        }
        const reply=await receive(1,650)
-       if(!buf.length)return ({145:'1.1.1',146:'1.2.0',147:'1.3.0',148:'1.3.1',149:'1.4.0',150:'1.4.1',151:'1.5.0',152:'1.5.1',153:'1.6.0',154:'1.6.1'})[reply[0]]
+       if(!buf.length)return ({145:'1.1.1',146:'1.2.0',147:'1.3.0',148:'1.3.1',149:'1.4.0',150:'1.4.1',151:'1.5.0',152:'1.5.1',153:'1.6.0',154:'1.6.1',155:'1.6.2'})[reply[0]]
        return
      }
      update(0,'Requesting PC mode')
