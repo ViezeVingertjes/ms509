@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+<title id="title">Read My Car for MS509</title>
+<desc id="desc">Community firmware for the Autel MaxiScan MS509. A pulse line leads to a red handheld scan tool.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2=".3"><stop stop-color="#092b2b"/><stop offset="1" stop-color="#105149"/></linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.5" fill="#b5fbe4" opacity=".22"/></pattern>
+</defs>
+<rect width="1200" height="300" rx="26" fill="url(#bg)"/>
+<path fill="url(#grid)" d="M624 12H1188V288H624Z"/>
+<g font-family="DejaVu Sans,Arial,sans-serif">
+ <text x="64" y="77" fill="#87f3c7" font-size="21" font-weight="bold" letter-spacing="4">AUTEL MAXISCAN MS509</text>
+ <text x="58" y="171" fill="#f3fff9" font-size="86" font-weight="bold" letter-spacing="-4">Read My Car</text>
+ <text x="64" y="233" fill="#d2e8e4" font-size="29">Community firmware &amp; USB flasher</text>
+</g>
+<g fill="none" stroke="#80efbf" stroke-linejoin="round" stroke-linecap="round" stroke-width="7">
+ <path d="M656 154H722L745 105L772 203L798 144H923M1056 144H1144"/>
+ <circle cx="656" cy="154" r="6" fill="#80efbf"/>
+</g>
+<g transform="translate(986 151) rotate(10)">
+ <rect x="-45" y="-125" width="90" height="37" rx="7" fill="#081e22"/>
+ <rect x="-82" y="-106" width="164" height="222" rx="30" fill="#081e22"/>
+ <rect x="-82" y="-112" width="164" height="220" rx="30" fill="#fa634b"/>
+ <rect x="-70" y="-99" width="140" height="194" rx="21" fill="#182f33"/>
+ <rect x="-56" y="-83" width="112" height="78" rx="7" fill="#d8f8de"/>
+ <path d="M-43-42H-21L-10-63L3-25L14-48H41" fill="none" stroke="#15584f" stroke-width="6" stroke-linejoin="round"/>
+ <g fill="#76918e"><rect x="-54" y="12" width="39" height="17" rx="8"/><rect x="15" y="12" width="39" height="17" rx="8"/><circle cy="59" r="23"/></g>
+ <circle cy="59" r="11" fill="#18383a"/>
+</g></svg>
