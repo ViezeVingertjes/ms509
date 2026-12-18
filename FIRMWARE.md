@@ -14,7 +14,7 @@ These observations apply to the M45PE16 build in this repository. Addresses belo
 | U16 | FTDI FT232RL USB to serial, VID 0403 PID 6001 |
 | Display | 128 × 64 monochrome, eight vertical pixels per byte |
 
-The test scanner reported hardware V1.50, software V3.00 and library V2.60. Check U12 even if the versions match. See the [M45PE16 data sheet](https://media.digikey.com/pdf/Data%20Sheets/Micron%20Technology%20Inc%20PDFs/M45PE16.pdf).
+The test scanner originally reported hardware V1.50, software V3.00 and library V2.60. Check U12 even if the versions match. See the [M45PE16 data sheet](https://media.digikey.com/pdf/Data%20Sheets/Micron%20Technology%20Inc%20PDFs/M45PE16.pdf).
 
 ## Application file
 
@@ -22,7 +22,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 
 | Image | SHA-256 |
 | --- | --- |
-| [Read My Car v1.6.2](docs/Read-My-Car-MS509-M45PE16-v1.6.2.bin) | `08a846572d087cfe1d70a11c0f42a7f5139e03c3644dc75da7b4688385356f79` |
+| [Read My Car v1.7.0](docs/Read-My-Car-MS509-M45PE16-v1.7.0.bin) | `6b4892e211421971874bd4cc65d663a81bb111f2bc94e70e7545212641c9a6ea` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +33,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -104,9 +104,9 @@ Read My Car can read an optional alternate directory at page 0x167F and an addit
 
 ## Validation coverage
 
-| Check | Evidence for v1.6.2 | Remaining validation |
+| Check | Evidence for v1.7.0 | Remaining validation |
 | --- | --- | --- |
-| M45PE16 hardware | The Linux updater entered PC mode from Home, received 954 acknowledgements and read back version ID `9B` after restart. | This verifies startup and the Home response. It does not read back the flash contents. |
+| M45PE16 hardware | The Linux updater entered PC mode from Home, received 954 acknowledgements and read back version ID `9C` after restart. | This verifies startup and the Home response. It does not read back the flash contents. |
 | Recovery | The emulator checked LEFT, USB entry, version queries and malformed commands. The user previously tested browser restore and reinstall on Linux. | A physical LEFT test and browser restore on this specific version remain unverified. Windows browser operation is unverified. |
 | Vehicle connection | Simulated search order, directed and broadcast CAN replies, segmented packets and missing sources. | Test actual CAN, ISO 9141-2, KWP fast and slow initialization and J1850 PWM and VPW separately. No vehicle family has been verified on this version. |
 | Diagnostics | Simulated multi-module status, sensor discovery, calibration, snapshot selection, stale data and retry behavior. | Compare actual code lists, readiness, sensor readings and freeze frames against an independent tool. |
@@ -114,7 +114,7 @@ Read My Car can read an optional alternate directory at page 0x167F and an addit
 ### Comparing a scan
 
 1. Use a parked vehicle and the scanner alone. Record the firmware version, engine state, connection time, confirmed protocol and module count when available.
-2. Check System Status and Read Codes. Keep stored and pending codes separate. If multiple modules respond, record which module supplied each result.
+2. Check System Status and Read Codes. Keep stored, pending and permanent codes separate. If multiple modules respond, record which module supplied each result.
 3. For Live Data, record the displayed units and a few stable readings. For Freeze Frame, compare the same module and snapshot on both tools. A missing snapshot is a valid observation.
 4. Repeat with an independent reader under comparable conditions. Report discrepancies with both readings. A changing value or different unit alone is inconclusive.
 
@@ -156,3 +156,15 @@ A valid legacy status report can establish zero stored codes. Some older vehicle
 ## LCD contrast
 
 The display uses level 31 for 50%. Startup accepts levels 15 through 31 and defaults to 31 for values outside this range. Previously accepted levels, including the old 29% default, are indistinguishable from user selections and remain unchanged. ENTER saves a selection and ESC cancels it. Values outside the startup range last only until restart.
+
+## Permanent codes
+
+On a CAN connection, open **Read Codes > Permanent DTCs**. The scanner requests service 0A from the selected module. A valid response starts with 4A and gives the number of two-byte codes. The scanner checks the record length and accepts up to 30 entries. **No perm. DTCs** means the module returned a valid empty list. **Codes unconfirmed** includes modules that do not support the request.
+
+Permanent emissions codes can remain after a repair until the vehicle has verified the result. The scanner cannot erase them. See [SAE J1979 section 7.10](https://yabb.autonerdz.com/yabbfiles/Attachments/1979v3.pdf#page=108).
+
+This view uses no saved-report slot. The two existing slots remain dedicated to stored and pending codes. The extra menu entry and empty result use English on all language settings. Legacy connections retain the original two choices.
+
+## Tool Information
+
+The Built field displays the firmware build date in YYYY-MM-DD format. It replaces the factory burn date on screen only. The scanner still reads its original serial number. S/W Ver comes from the same version string as the application. H/W Ver retains the original application’s V1.50 label, which does not identify the memory chip. LIB Ver comes from the installed language and fault library. The reference scanner reports V2.60.

@@ -366,9 +366,33 @@ dx 0x3a9 0x3a9""")
     return int(re.search(r"^0x03a9 (..) ", log, re.M)[1], 16)
 
 
-for service in (3, 7):
+for service in (3, 7, 10):
     for n in (0, 1, 3, 30):
         assert read_codes(new, service, n, [3, 1] * n) == n
     assert read_codes(new, service, 2, [3, 1]) == 255
     assert read_codes(new, service, 31, [3, 1] * 31) == 255
-print("Stored and pending CAN list lengths and limits passed")
+print("Stored, pending and permanent CAN list lengths and limits passed")
+
+
+for choice, service in enumerate((3, 7, 10), 1):
+    log = simulate(new, f"""set mem sfr 0x81 125
+fill xram 0 0x7ff 0
+set mem xram 0x17a 3
+set mem xram 0x3b3 {choice}
+pc 0x955c
+break 0xae8d
+step 10000
+dx 0x14 0x1b""")
+    assert "Stop at 0x00ae8d" in log
+    assert f"0x0014 01 {service:02x} " in log
+
+# Even with recording enabled, a permanent list must bypass the page writer.
+log = simulate(new, """set mem sfr 0x81 125
+set mem iram 0x22 16
+set mem xram 0x3b3 3
+pc 0x9654
+break 0xcb71
+break 0x96c1
+step 500""")
+assert "Stop at 0x0096c1" in log
+print("CAN request bytes and permanent report isolation passed")
