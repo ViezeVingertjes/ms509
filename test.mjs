@@ -212,7 +212,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
  assert.equal(duplicate,false)
 }
 
-for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,undefined],[0,undefined],[null,undefined],['slow','1.3.0']]){
+for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,undefined],[0,undefined],[null,undefined],['slow','1.3.0']]){
  let ms=0,input
  const written=[]
  const port={

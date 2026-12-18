@@ -49,7 +49,7 @@ def discover(rom, s, p, rows):
     mem[0xAD95] = 0x22
     mem[0xFA00:0xFA0C] = bytes.fromhex(f"75817d7f{s:02x}7d0012be2580fe")
     # Receive stub reads a different record on each call.
-    stub = bytearray.fromhex("900700 e0 f8 04 f0 e8 c4 f8")
+    stub = bytearray.fromhex("753101 900700 e0 f8 04 f0 e8 c4 f8")
     for addr in [1, *range(43, 50)]:
         stub += bytes.fromhex(f"90f500 e8 93 90{addr:04x} f0 08")
     mem[0x8800 : 0x8801 + len(stub)] = stub + b"\x22"
@@ -242,3 +242,37 @@ for i in range(3):
     assert "0x0617 01 " in system_status(new, modules, missing=232+i)
 assert "0x0617 01 " in system_status(new, [(127, 0, 0, 0)] * 3)
 print("System Status module order, missing modules and code count overflow passed")
+
+
+def refresh(rom, count, source):
+    """Leave a plausible old MAP value in memory during the receive call."""
+    mem = bytearray(rom.ljust(65536, b"\xff"))
+    mem[0xAD95] = 0x22
+    mem[0xD2E0:0xD2E3] = bytes.fromhex("7f 7f 22")
+    mem[0x8800:0x8804] = bytes([0x75, 0x31, count, 0x22])
+    # Look up the MAP descriptor, set the label width, run one refresh.
+    mem[0xFA00:0xFA0C] = bytes.fromhex("74 11 12 2a 79 7d 08 12 60 d1 80 fe")
+    log = simulate(mem, f"""
+set mem sfr 0x81 125
+fill xram 0 0x7ff 0
+set mem xram 0x17a 3
+set mem xram 0x3a3 232
+set mem xram 0x3bd 1
+set mem xram 1 6
+set mem xram 0x28 7 {source} 3 65 11 127
+pc 0xfa00
+break 0xfa0a
+step 100000
+dx 0x280 0x287
+dx 0x5bc 0x5bc""")
+    assert "Stop at 0x00fa0a" in log
+    return log
+
+
+for count, source in [(0, 232), (1, 233), (1, 232)]:
+    result = refresh(new, count, source)
+    if count and source == 232:
+        assert "31 32 37 " in result and "0x05bc 00 " in result
+    else:
+        assert "2d 2d " in result and "0x05bc 01 " in result
+print("Missing and mismatched replies cannot reuse a buffered reading")
