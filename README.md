@@ -94,4 +94,8 @@ Open **Connection log** and click **Download log** before closing the tab. The l
 
 **Reporting a problem?** [Open an issue](https://github.com/ViezeVingertjes/ms509/issues) with chip marking, firmware version, browser, operating system and the last confirmed block. Remove VINs, device serials and personal data.
 
+## Firmware source
+
+[Build the M45PE16 firmware](firmware/) from the included stock application and the Read My Car changes. The build runs offline. See the [firmware reference](FIRMWARE.md) for the memory layout, update protocol and test coverage.
+
 Independent community project. See also [Read My Car](https://github.com/ViezeVingertjes/read-my-car).
