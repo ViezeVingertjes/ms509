@@ -1,0 +1,231 @@
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import {transfer,verify,hashes,files,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
+for(const id of Object.keys(hashes))for(const signature of [[85,170,68,111,119,110],[83,84,68,111,119,110]])for(const extra of [0,4]){
+ let ms=0
+ const bytes=new Uint8Array(await readFile(new URL('./docs/'+files[id],import.meta.url)))
+ let controller,n=0,end=0,retries=0,bad=false
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){},async close(){},
+  readable:new ReadableStream({start(c){controller=c}}),
+  writable:new WritableStream({write(a){
+   if(a.length===1){if(!extra&&a[0]===10)controller.enqueue(Uint8Array.of(123));return}
+   if(a.length===7){controller.enqueue(Uint8Array.from(signature.slice(0,3)));controller.enqueue(Uint8Array.from([...signature.slice(3),...Array(extra).fill(0)]));return}
+   if(a.length===5){assert.equal(n,954);assert.deepEqual([...a],[85,170,69,78,68]);end++;return}
+   assert.equal(a.length,69)
+   assert.equal(a[2]*256+a[3],64*n)
+   assert.deepEqual(a.slice(4,68),bytes.slice(n*64,n*64+64))
+   assert.equal(a[68],a.slice(0,68).reduce((x,y)=>x+y,0)%256)
+   if(!n&&extra===0&&retries++<3)return
+   if(n===1&&!bad){bad=true;controller.enqueue(new Uint8Array(5));return}
+   n++
+   const ack=[85,170,68,79,78]
+   if(extra)controller.enqueue(Uint8Array.from(ack))
+   else if(signature[0]===83){
+    controller.enqueue(Uint8Array.from(ack))
+    controller.enqueue(Uint8Array.of(0))
+   }else controller.enqueue(Uint8Array.of(...ack,0))
+  }})
+ }
+ const events=[]
+ await transfer(port,id,bytes,()=>{},async delay=>{ms+=delay},()=>ms,null,s=>events.push(s))
+ assert.ok(events.some(s=>s.startsWith('Download signature confirmed')))
+ assert.equal(events.filter(s=>s.startsWith('Block 1 attempt')).length,extra?0:3)
+ assert.ok(events.includes('Confirmed 954 blocks'))
+ assert.equal(events.includes('Automatic PC mode confirmed'),!extra)
+ assert.equal(end,3)
+ assert.ok(events.includes('Discarded buffered bytes '+(extra?0:954)))
+ assert.ok(events.includes('Block 2 attempt 1 reply length 5'))
+ bytes[0]^=1
+ await assert.rejects(verify(bytes,id))
+ console.log(id,signature[0]===83?'STDown':'Down',signature.length+extra,'bytes passed')
+}
+
+const bytes=new Uint8Array(await readFile(new URL('./docs/'+files.rmc,import.meta.url)))
+for(const response of [[],[85,170,68],[83,84,68,111,119],[85,170,68,111,119,0],Array(10).fill(0)]){
+ let clock=0,controller,writes=0,closed=false
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){},async close(){closed=true},
+  readable:new ReadableStream({start(c){controller=c}}),
+  writable:new WritableStream({write(a){
+   if(a.length===1)return
+   assert.deepEqual([...a],[85,170,65,117,116,101,108])
+   if(++writes===1&&response.length)controller.enqueue(Uint8Array.from(response))
+  }})
+ }
+ const log=[]
+ await assert.rejects(transfer(port,'rmc',bytes,()=>{},async ms=>{clock+=ms},()=>clock,null,line=>log.push(line)),/No firmware blocks sent/)
+ assert.ok(log.includes('Handshake requests '+writes+', reply length '+response.length))
+ assert.ok(log.some(s=>s.endsWith('confirmed blocks 0')))
+ assert.ok(closed&&writes>0&&writes<=500)
+ assert.ok(!port.readable.locked&&!port.writable.locked)
+}
+for(const fail of [true,false]){
+ const trace=[]
+ const usb={requestDevice:async()=>({vendorId:1027,productId:24577,
+  async open(){trace.push('open')},async reset(){trace.push('reset');if(fail)throw Error('denied')},
+  async close(){trace.push('close')}})}
+ if(fail)await assert.rejects(resetAdapter(await usb.requestDevice()),/denied/)
+ else await resetAdapter(await usb.requestDevice())
+ assert.deepEqual(trace,['open','reset','close'])
+}
+console.log('Connection failures and USB reset passed')
+
+for(const mode of ['same','replace','ambiguous','unknown','denied']){
+ const listeners={}
+ let current=[],oldOpened=false,writes=0,opens=0
+ const port=()=>({
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){opens++;if(this===old)oldOpened=true},
+  async close(){},async setSignals(){},
+  readable:{},writable:{getWriter(){writes++}}
+ })
+ const old=port(),fresh=port()
+ current=[old]
+ const serial={getPorts:async()=>current,
+  addEventListener:(type,fn)=>listeners[type]=fn,
+  removeEventListener:type=>delete listeners[type]}
+ const adapter={vendorId:1027,productId:24577,async open(){},async close(){},
+  async reset(){if(mode==='denied')throw Error('denied')}}
+ const delay=async()=>{
+  if(mode==='same'||current[0]!==old)return
+  listeners.disconnect({target:old})
+  current=mode==='ambiguous'?[fresh,port()]:[fresh]
+  if(mode!=='unknown')listeners.connect({target:fresh})
+ }
+ const result=reconnect(old,adapter,serial,()=>{},delay)
+ if(mode==='same'||mode==='replace'){
+  await testConnection(await result,()=>{},async()=>{})
+  assert.equal(oldOpened,mode==='same')
+  assert.equal(opens,1)
+ }else{
+  await assert.rejects(result)
+  assert.equal(opens,0)
+ }
+ assert.equal(writes,0)
+ assert.deepEqual(listeners,{})
+}
+console.log('Port replacement, ambiguity, timeout and no-write tests passed')
+
+const device={vendorId:1027,productId:24577,serialNumber:'fixture'}
+const replacement={...device}
+const diagnostic=[]
+for(const list of [[replacement],[],[{...device,serialNumber:'other'}],[device,replacement]]){
+ const check=currentAdapter(device,{getDevices:async()=>list},line=>diagnostic.push(line))
+ if(list[0]===replacement)assert.equal(await check,replacement)
+ else await assert.rejects(check,/Cannot confirm/)
+}
+assert.ok(!diagnostic.join('').includes('fixture'))
+console.log('USB identity and log privacy passed')
+
+{
+ let clock=0,controller,tries=0
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){},async close(){},
+  readable:new ReadableStream({start(c){controller=c}}),
+  writable:new WritableStream({write(a){
+   if(a.length===1)return
+   if(a.length===7)return controller.enqueue(Uint8Array.of(85,170,68,111,119,110))
+   assert.equal(a.length,69)
+   assert.equal(a[2]*256+a[3],0)
+   tries++
+   controller.enqueue(Uint8Array.of(85,170,68,79,0,85,170,68,79,78))
+  }})
+ }
+ await assert.rejects(transfer(port,'rmc',bytes,()=>{},async ms=>{clock+=ms},()=>clock),/Unexpected reply at block 1 after 5 attempts/)
+ assert.equal(tries,5)
+}
+
+for(const delays of [[5000,0],[4000,5000],[0]]){
+ let ms=0,resets=0,opened=0,blocks=0,finish=0,requests=0
+ const log=[]
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){
+   opened++
+   const entry=opened%2===1
+   const gap=entry?0:delays[resets-1]
+   ms+=gap
+   let input
+   this.readable=new ReadableStream({start(c){input=c}})
+   const cmd=[]
+   this.writable=new WritableStream({write(a){
+    if(entry){
+     assert.equal(a.length,1)
+     cmd.push(a[0])
+     if(cmd.length===8){
+      assert.deepEqual(cmd,[0,82,77,67,45,80,67,10])
+      input.enqueue(Uint8Array.of(123))
+     }
+     return
+    }
+    assert.equal(gap,0,'stale connection wrote data')
+    if(a.length===7){requests++;input.enqueue(Uint8Array.of(85,170,68,111,119,110))}
+    else if(a.length===69){
+     assert.equal(a[2]*256+a[3],64*blocks++)
+     input.enqueue(Uint8Array.of(85,170,68,79,78,0))
+    }else{assert.equal(a.length,5);assert.equal(blocks,954);finish++}
+   }})
+  },
+  async close(){}
+ }
+ const serial={getPorts:async()=>[port],addEventListener(){},removeEventListener(){}}
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serial}})
+ const adapter={...device,async open(){},async close(){},async reset(){resets++}}
+ const result=transfer(port,'rmc',bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,s=>log.push(s))
+ const timeout=delays.at(-1)>0
+ if(timeout)await assert.rejects(result,/delayed twice/)
+ else await result
+ assert.equal(resets,delays.length)
+ assert.equal(requests,timeout?0:1)
+ assert.equal(finish,timeout?0:3)
+ assert.equal(blocks,timeout?0:954)
+ assert.equal(log.filter(s=>s.includes('expired')).length,delays.filter(Boolean).length)
+}
+console.log('Automatic PC mode, delayed reset recovery and repeated timeout passed')
+
+// A late duplicate from a retransmitted frame must not confirm block two.
+{
+ let clock=0,controller,first=0,second=0,duplicate=false
+ const ack=()=>controller.enqueue(Uint8Array.of(85,170,68,79,78,0))
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){},async close(){},
+  readable:new ReadableStream({start(c){controller=c}}),
+  writable:new WritableStream({write(a){
+   if(a.length===1)return
+   if(a.length===7)return controller.enqueue(Uint8Array.of(85,170,68,111,119,110))
+   assert.equal(a.length,69)
+   if(!a[3]&&++first===2){ack();duplicate=true}
+   if(a[3]){assert.equal(a[3],64);second++}
+  }})
+ }
+ await assert.rejects(transfer(port,'rmc',bytes,()=>{},async ms=>{
+  clock+=ms
+  if(duplicate&&ms>=500){ack();duplicate=false}
+ },()=>clock),/No reply at block 2/)
+ assert.equal(first,2)
+ assert.equal(second,5)
+ assert.equal(duplicate,false)
+}
+
+for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[0,undefined],[null,undefined],['slow','1.3.0']]){
+ let ms=0,input
+ const written=[]
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){this.readable=new ReadableStream({start(c){input=c}})},async close(){},
+  writable:new WritableStream({write(a){
+   written.push(...a)
+   if(response==='slow'){if(written.length===16)input.enqueue(Uint8Array.of(147))}
+   else if(written.length%8===0&&response!==null)input.enqueue(Uint8Array.of(response))
+  }})
+ }
+ navigator.serial.getPorts=async()=>[port]
+ assert.equal(await versionAfterRestart(port,()=>{},async t=>{ms+=t},()=>ms),expected)
+ assert.deepEqual(written,Array(response==='slow'?2:expected?1:3).fill([0,82,77,67,45,80,67,63]).flat())
+}
+console.log('Duplicate reply isolation and read-only version check passed')
