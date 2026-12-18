@@ -22,7 +22,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 
 | Image | SHA-256 |
 | --- | --- |
-| [Read My Car v1.5.1](docs/Read-My-Car-MS509-M45PE16-v1.5.1.bin) | `d5ae14fe98a5b755e5e49e891fee92e870bb616ae081756f8eed6b152c5f02d1` |
+| [Read My Car v1.6.0](docs/Read-My-Car-MS509-M45PE16-v1.6.0.bin) | `e73b93510b341f62d5ca2160273268f6e9329e323f4c38bf99c6fe4a9f6e8b4c` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +33,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -120,3 +120,11 @@ If Chrome opens the port but the scanner stays on the PC screen, use the [projec
 4. Run `python3 flash_linux.py --browser`. A private page opens on your computer. Choose the image and confirm PC mode. Clicking Install starts the transfer. There is no browser port picker. Leave the terminal open through the restart. The link accepts one installation and expires after ten minutes of inactivity.
 
 For terminal-only installation, run `python3 flash_linux.py` to install Read My Car or `python3 flash_linux.py --stock` to restore the original application. Check the image name and port before typing `FLASH`. Leave USB connected until the scanner restarts.
+
+## System Status
+
+After connection, the scanner requests service 01 PID 01 from each discovered module. The check-engine indicator is on if any module reports it. Stored codes are the sum of reported counts, so the same trouble code in two modules can count twice. Use Read Codes to see the individual entries.
+
+The summary counts each of the 11 readiness positions once. A position is unsupported if no module supports it. If any supporting module reports it incomplete, it counts as incomplete. Complete means every supporting module reports completion. Completion alone does not establish that the vehicle will pass inspection.
+
+The scanner tries each module up to three times. It checks the source, service, PID and packet length. The summary shows N/A when replies are missing or invalid, source addresses repeat, ignition formats differ, or the total exceeds 255. Check individual modules before drawing conclusions. The summary sends no erase or actuator requests.

@@ -198,3 +198,47 @@ for row, data, normal, custom in [
     assert live_value(new, row, data, profile[:5] + [233, 3, 3, 3]) == "--"
     assert live_value(new, row, data, profile[:7] + [0, 3]) == "--"
 print("Live sensor ranges and missing calibration passed")
+
+
+def system_status(rom, modules, missing=None):
+    """Feed individual PID 01 replies into the scanner's connection overview."""
+    mem = bytearray(rom.ljust(65536, b"\xff"))
+    mem[0xAD95] = 0x22
+    mem[0x8800:0x8803] = bytes.fromhex("02 fa 00")
+    stub = bytearray()
+    for source, row in enumerate(modules, 232):
+        if source == missing:
+            continue
+        # Compare R7 to the requested source and return a nine-byte CAN record.
+        reply = bytearray.fromhex("90 00 01 74 09 f0 90 00 28")
+        for value in [7, source, 6, 65, 1, *row]:
+            reply.extend([0x74, value, 0xF0, 0xA3])
+        reply.extend(bytes.fromhex("75 31 01 22"))
+        stub.extend([0xBF, source, len(reply)])
+        stub.extend(reply)
+    stub.extend(bytes.fromhex("75 31 00 22"))
+    mem[0xFA00:0xFA00 + len(stub)] = stub
+    log = simulate(mem, f"""
+set mem sfr 0x81 125
+fill xram 0 0x7ff 0
+set mem xram 0x17a 3
+set mem xram 0x17d 232 233 234
+set mem xram 0x1a6 {len(modules)}
+pc 0x9319
+break 0x9414
+step 100000
+dx 0x617 0x617
+dx 0x1df 0x1df
+dx 0x1ef 0x1f2""")
+    assert "Stop at 0x009414" in log
+    return log
+
+
+modules = [(2, 7, 1, 0), (131, 17, 3, 2), (4, 7, 0, 0)]
+for i in range(3):
+    result = system_status(new, modules[i:] + modules[:i])
+    assert "0x0617 00 " in result and "0x01df 01 " in result
+    assert "0x01ef 09 06 03 02 " in result
+    assert "0x0617 01 " in system_status(new, modules, missing=232+i)
+assert "0x0617 01 " in system_status(new, [(127, 0, 0, 0)] * 3)
+print("System Status module order, missing modules and code count overflow passed")
