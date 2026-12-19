@@ -15,6 +15,16 @@ Install Read My Car v1.7.0 or restore the original application with a USB cable 
 > [!WARNING]
 > **Experimental.** A failed transfer can leave the scanner unusable. Only proceed if you accept that risk.
 
+## Read saved reports over USB
+
+In the car, connect to OBD-II. On Read My Car v1.7.0, press **ENTER** from Home and choose **Diagnostics → Live Data → Record Data**. Select a data set, trigger and memory slot. Follow the prompts. At **Recording done! Playback data?**, choose **No** and disconnect from the vehicle.
+
+At your computer, open the [experimental report receiver](https://viezevingertjes.github.io/ms509/reports.html) in desktop Chrome or Edge. Connect in normal mode, select the FTDI serial port, then press **ENTER** from Home and use **Print Data → Live Data** on the scanner and select a recorded slot. Playback on the scanner works separately. No firmware installation is required to try the receiver.
+
+Use **Open saved report (.bin)** to review an earlier capture locally. The parser uses section levels, field spacing and test field order independently of menu labels. It assumes Windows-1252 with the scanner degree glyph. Consecutive level-2 blocks of readings are treated as frames. Supported layouts include fixed-width readings, trouble codes, tab-separated fields and monitor results. CSV includes the report number, module, section, group, field, value, unit, limits and status. Print or save a PDF from the formatted tables. Save raw bytes for an exact copy, especially for non-English text. Clear between captures. Reports may contain a VIN and stay local to your browser unless you share them.
+
+Tested with simulated input only. See [USB protocol notes](FIRMWARE.md#usb-reports) for limitations.
+
 ## Check your scanner
 
 | Device | Support |

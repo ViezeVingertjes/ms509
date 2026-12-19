@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autel MaxiScan MS509 USB reports | Read My Car</title>
+<meta name="description" content="Receive recorded data and diagnostic reports on the Autel MaxiScan MS509 M45PE16 over USB. No MaxiLink required.">
+<link rel="stylesheet" href="site.css?v=2">
+<header><span><svg width="48" height="32" viewBox="0 0 48 32" aria-hidden="true"><path d="M1 17H14L20 5L26 27L32 14H47" fill="none" stroke="#06856d" stroke-width="4"/></svg>Read My Car</span><nav aria-label="Scanner tools"><a href="./">USB flasher</a><a aria-current="page">Reports</a></nav><a class="guide" href="https://github.com/ViezeVingertjes/ms509">Project guide <span aria-hidden="true">↗</span></a></header>
+<style>
+#status{display:flex;align-items:center;gap:9px;font-size:15px;margin:0}
+#status:before{content:"";width:9px;height:9px;border-radius:50%;background:#879791;flex:none}
+.connected #status:before{background:#06856d}
+#setup ol{margin:20px 0}#setup li+li{margin-top:16px}
+#setup aside{font-size:15px}
+#results button,.connected #connect{width:auto;padding:9px 15px;border:1px solid #075e51;background:white;color:#075e51;font-size:15px}
+#results button:disabled{opacity:.45}
+#results #save{background:#066656;color:white}
+#results #clear{border:none;text-decoration:underline;text-underline-offset:4px}
+#results pre{border-radius:10px;padding:18px;tab-size:4;max-height:48vh;font-size:15px}
+#count{font-size:14px;color:#44615a}
+#panel{margin:18px 0}
+#position{font-size:15px;font-weight:650}
+#exports{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px}
+#panel .row{display:grid;grid-template-columns:1fr auto 1fr;text-align:center}
+#panel button{min-width:110px;justify-self:start}
+#panel #next{justify-self:end}
+@media(max-width:680px){
+ #exports{grid-template-columns:1fr 1fr}
+ #exports #clear{grid-column:span 2}
+ .connected #setup #connect{width:100%}
+ #panel .row{grid-template-columns:1fr 1fr}
+ #position{grid-column:span 2;grid-row:1}
+ #panel button{width:100%;min-width:0}
+}
+.connected #setup{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.connected #setup ol,.connected #setup aside,.connected #setup strong{display:none}
+#hint{width:100%;margin:0}
+#open{background:white;color:#075e51;border:1px solid currentColor;width:auto;padding:9px 14px}
+#open[hidden],.loaded:not(.connected) #setup,.loaded main>p,.loaded main>h1,.loaded main>small{display:none}
+#exports{margin:18px 0}
+#report h2{font-size:22px;margin:26px 0 12px}
+#report h3{font-size:16px;background:#e6f5ee;padding:9px 12px;margin:16px 0 0;border-radius:8px 8px 0 0}
+article div{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;text-align:left}
+td,th{padding:7px 12px;border-bottom:1px solid #dfe7e2;font-variant-numeric:tabular-nums}
+tbody th{width:42%;font-weight:550;overflow-wrap:anywhere}
+td{overflow-wrap:anywhere}
+thead th,thead+tbody td{white-space:nowrap;padding:7px;font-size:14px}
+thead+tbody td:last-child{font-weight:bold}
+@page{size:A4;margin:16mm}
+@media print{
+ header,footer,main> :not(#results),#results> :not(#report){display:none!important}
+ body,#results,article div{background:white;border:0;margin:0;padding:0;max-height:none;overflow:visible}
+ #report h2{margin:0 0 10pt;font-size:18pt;break-after:avoid}
+ #report h3{font-size:11pt;padding:4pt;margin-top:8pt;border-bottom:1pt solid #066656;break-after:avoid}
+ #report td,#report th{font-size:9pt;padding:3pt 4pt;white-space:normal}
+ article,tr{break-inside:avoid}
+}
+</style>
+<main><small>AUTEL MAXISCAN MS509 / USB REPORTS</small>
+<h1>Read a report</h1>
+<p>Transfer a saved report over USB or open a raw capture from this computer.</p>
+<button id="open">Open saved report (.bin)</button><input id="file" type="file" accept=".bin" hidden>
+<section id="setup">
+<div class="row"><strong>Transfer a recording</strong><span role="status" id="status">Disconnected</span></div>
+<ol>
+<li><b>Record in the car</b><br>Connect to OBD-II. From Home, press <b>ENTER</b> and choose <b>Diagnostics → Live Data → Record Data</b>. Choose a data set, trigger and memory slot. Follow the prompts to record.</li>
+<li><b>Finish recording</b><br>At <b>“Recording done! Playback data?”</b> choose <b>No</b>. Disconnect the scanner from the car.</li>
+<li><b>Connect to your computer</b><br>Plug in USB and stay on Home. Close other serial apps. In desktop Chrome or Edge, click <b>Connect</b> below and select the scanner’s FTDI port.</li>
+<li><b>Send the recording</b><br>On the scanner, press <b>ENTER</b> and choose <b>Print Data → Live Data</b>. Select the same memory slot and press <b>ENTER</b>.</li>
+</ol>
+<aside><b>Experimental receiver.</b> This page only reads data. Check the preview before exporting.</aside>
+<button id="connect">Connect</button>
+<p id="hint" hidden>From Home, press <b>ENTER</b> on the scanner. Choose <b>Print Data → Live Data</b>, select the saved slot and press <b>ENTER</b>.</p>
+<noscript>Enable JavaScript to receive reports.</noscript>
+</section>
+<section id="results" hidden>
+<div class="row"><strong>Scanner report</strong><span id="count"></span></div>
+<div id="panel" hidden><div class="row"><button id="prev">Previous</button><span id="position"></span><button id="next">Next</button></div><pre id="frame"></pre></div>
+
+<div class="row" id="exports"><button id="save">Save text</button><button id="csv">Save CSV</button><button id="print">Print / PDF</button><button id="raw">Raw bytes</button><button id="clear">Clear</button></div>
+<div id="report"></div>
+<p style="font-size:14px;margin-bottom:0">Save before leaving this page. Reports can include your VIN.</p>
+</section></main>
+<footer><span>Independent community project</span><a href="https://github.com/ViezeVingertjes/ms509/blob/main/FIRMWARE.md">Hardware and firmware guide</a></footer>
+<script type="module" src="reports.mjs?rev=4"></script></html>

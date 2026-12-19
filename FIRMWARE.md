@@ -168,3 +168,13 @@ This view uses no saved-report slot. The two existing slots remain dedicated to 
 ## Tool Information
 
 The Built field displays the firmware build date in YYYY-MM-DD format. It replaces the factory burn date on screen only. The scanner still reads its original serial number. S/W Ver comes from the same version string as the application. H/W Ver retains the original application’s V1.50 label, which does not identify the memory chip. LIB Ver comes from the installed language and fault library. The reference scanner reports V2.60.
+
+## USB reports
+
+Static observations from the decoded M45PE16 v1.7.0 application. Addresses are hexadecimal. MaxiLink 2.1 opens the MS509 print port at 57600 8N1. The receiver opens only Web Serial and sends no application bytes.
+
+- Playback calls 4D39 from 487F and E86F. It reads flash via CFF2 and draws on the LCD via B2AD. No report transmission was identified in that path.
+- Print Data sets up the UART at 9E18. The third dispatch entry at 9F4C calls E919, which selects a slot and calls 1E0A. This loops over frames (1EFB) and readings (1F1D). It formats each reading using AC45 and emits it through E623. The Print All sequence at 9F8A skips the interactive slot picker, so select Live Data explicitly.
+- EAB7 sends CR LF 08 08 and an ASCII level digit. Level 2 begins each live frame at 1F13. E623 prefixes text with CR LF or space and tab. EDCB sends 07 07 after the slot at E947 or other print jobs at 9FAE. This marker indicates the sender finished, without validating completeness. The browser assumes Windows-1252 with 82 hex for the scanner degree glyph. Level 2 can also introduce a monitor, followed by level 3 test details. It does not reconstruct missing timestamps, frame numbers or raw sensor values.
+- Other direct calls to the EE54 byte sender include formatted report output around 6C1B and A992, the Home build and PC entry replies at 2CE7 and 2E30, and transfer traffic around 9871 and DF5C. E4D9 is shared by communication paths including 978F and 7D39. UART writes also occur at C266, CC7D and EB03. CC7D participates in a vehicle initialization exchange. EB03 supports flow-controlled character output. A UART write alone does not establish a USB feature.
+- This inventory covers recognizable direct writes and direct calls in the application. Indirect control flow, physical routing and bootloader behavior remain unverified. Run `node test_reports.mjs` for synthetic format checks.
