@@ -23,6 +23,9 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | Image | SHA-256 |
 | --- | --- |
 | [Read My Car v1.7.0](docs/Read-My-Car-MS509-M45PE16-v1.7.0.bin) | `6b4892e211421971874bd4cc65d663a81bb111f2bc94e70e7545212641c9a6ea` |
+| [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
+| [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
+| [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -33,7 +36,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0, `9D` for v1.7.1, `9E` for v1.8.0, `9F` for v1.9.0 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
@@ -178,3 +181,31 @@ Static observations from the decoded M45PE16 v1.7.0 application. Addresses are h
 - EAB7 sends CR LF 08 08 and an ASCII level digit. Level 2 begins each live frame at 1F13. E623 prefixes text with CR LF or space and tab. EDCB sends 07 07 after the slot at E947 or other print jobs at 9FAE. This marker indicates the sender finished, without validating completeness. The browser assumes Windows-1252 with 82 hex for the scanner degree glyph. Level 2 can also introduce a monitor, followed by level 3 test details. It does not reconstruct missing timestamps, frame numbers or raw sensor values.
 - Other direct calls to the EE54 byte sender include formatted report output around 6C1B and A992, the Home build and PC entry replies at 2CE7 and 2E30, and transfer traffic around 9871 and DF5C. E4D9 is shared by communication paths including 978F and 7D39. UART writes also occur at C266, CC7D and EB03. CC7D participates in a vehicle initialization exchange. EB03 supports flow-controlled character output. A UART write alone does not establish a USB feature.
 - This inventory covers recognizable direct writes and direct calls in the application. Indirect control flow, physical routing and bootloader behavior remain unverified. Run `node test_reports.mjs` for synthetic format checks.
+
+## Firmware versions
+
+All three images target the M45PE16 MS509. The changes are cumulative. The flasher selects v1.9.0 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators. Populated recordings and vehicle diagnostics still need hardware verification.
+
+### v1.7.1
+
+- Support discovery checks the echoed page and minimum bitmap length on services 05, 06 and 08 as well as 01 and 02. If discovery runs out of retries through page 40 hex, the two calibration profiles stay required but invalid. Affected readings show `--` until discovery succeeds. A normal end of the support chain still permits default scaling.
+- Identical repeated CAN single frames are ignored after comparing the identifier, length and payload. A conflicting repetition still invalidates the batch. Multi-frame sequence checks remain in place.
+- The scanner briefly displays **150 sensor limit** at capacity. The optional alternate directory check also checks the five-entry header, nonzero language IDs and upper page bounds. This is a structural check only.
+- DC61 doubles the regular ASCII glyphs at runtime. The previous 480-byte large glyph table at 37F2–39D1 now holds application code and data. Translation resources on U12 occupy a separate address space. The application preserves the installed library.
+
+### v1.8.0
+
+Playback is accessible from the main menu without opening Diagnostics. The slot picker displays frame counts from the word at offset F9 on the third page of each slot. Valid counts range from 00 to 60. The recording format and overwrite confirmation are unchanged. During playback the selected descriptor list uses the idle CAN assembly buffer at 04DD. The old 03E9 list reached the formatter workspace at 0425 after 60 bytes. The new path checks for 1–150 fields before copying.
+
+### v1.9.0
+
+Use **Export slots** with the Reports page listening at 57600 8N1. Each of three slots starts with hex `1D 52` and ASCII 1, 2 or 3. Level 2 begins a frame. Each reading starts with hex `1F` and the two nibbles of the stored descriptor byte encoded as A through P, most significant first. For example, BD denotes descriptor 19 decimal. A descriptor identifies a table entry, including unit variants. It is distinct from the OBD PID. The normal printer supplies its 18-character formatted reading. Two bytes `07 07` finish each slot. The browser adds Slot, Frame and Descriptor columns to CSV for tagged captures. Frame numbers are relative to export order. Older recordings contain no new wall-clock timestamps.
+
+The batch skips invalid field counts, invalid descriptor indices and counts outside 1–60 using the existing no-data path. It reads recorded Live Data only. Permanent codes have no stored slot. The existing Print Data command keeps its legacy format. No new external-memory writes, vehicle requests or host commands are required for export.
+
+### Hardware checks still needed
+
+1. Confirm startup, Home, the reported build byte and LEFT recovery on a matching M45PE16 bench unit. Check large characters on the code screen and every main menu entry.
+2. With a simulator or parked vehicle, compare standard and custom ranges. Repeat with an interrupted discovery and check for missing readings. Exercise a legacy protocol and CAN independently.
+3. Save a small custom recording and a larger set. Confirm slot counts, first and last frame, correct units and the empty-slot case after a power cycle. Verify a set with more than 60 fields if available.
+4. Disconnect from the vehicle. Compare a single Print Data export with the corresponding slot in Export slots. Verify frame order, fields, empty slots and the CSV and PDF previews. Keep captures with vehicle identifiers private.

@@ -212,7 +212,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
  assert.equal(duplicate,false)
 }
 
-for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,'1.6.2'],[156,'1.7.0'],[157,undefined],[0,undefined],[null,undefined],['slow','1.3.0']]){
+for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,'1.6.2'],[156,'1.7.0'],[157,'1.7.1'],[158,'1.8.0'],[159,'1.9.0'],[160,undefined],[0,undefined],[null,undefined],['slow','1.3.0']]){
  let ms=0,input
  const written=[]
  const port={
@@ -233,6 +233,9 @@ console.log('Duplicate reply isolation and read-only version check passed')
 const readText=path=>readFile(new URL(path,import.meta.url),'utf8')
 const version=files.rmc.match(/-v(\d+\.\d+\.\d+)\.bin$/)[1]
 const page=await readText('./docs/index.html')
+assert.equal(version,'1.9.0')
+assert.ok(page.includes('<select id="image" aria-label="Firmware"><option value="rmc">Read My Car v'+version+'</option>'))
+for(const id of Object.keys(files))assert.ok(page.includes('<option value="'+id+'">'))
 const app=await readText('./docs/app.mjs')
 const revision=page.match(/app\.mjs\?rev=(\d+)/)[1]
 assert.ok(app.includes('serial.mjs?rev='+revision))

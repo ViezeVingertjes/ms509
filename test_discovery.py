@@ -1,14 +1,18 @@
 """Exercise the MS509 discovery loop in uCsim. No serial port or scanner needed."""
 
 import hashlib
+import sys
 import re
-import subprocess
-import tempfile
+from simulator import simulate
 from pathlib import Path
 
 
+version = sys.argv[1] if __name__ == "__main__" and len(sys.argv)>1 else '1.7.0'
+binary=Path(__file__).parent / 'docs' / f'Read-My-Car-MS509-M45PE16-v{version}.bin'
+
+
 def application():
-    (image,) = (Path(__file__).parent / "docs").glob("Read-My-Car-*.bin")
+    image = binary
     data = image.read_bytes()
     assert len(data) == 61056
     reference = (image.parent.parent / "FIRMWARE.md").read_text()
@@ -26,32 +30,13 @@ def application():
     return out
 
 
-def simulate(memory, commands):
-    with tempfile.TemporaryDirectory() as tmp:
-        binpath = Path(tmp) / "simulation.rom"
-        hexpath = Path(tmp) / "simulation.ihx"
-        binpath.write_bytes(memory)
-        subprocess.run(
-            ["objcopy", "-I", "binary", "-O", "ihex", binpath, hexpath], check=True
-        )
-        script = Path(tmp) / "commands.txt"
-        script.write_text(commands + "\n")
-        return subprocess.run(
-            ["ucsim_51", "-c", "-", hexpath],
-            input=f'exec "{script}"\nquit\n',
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=15,
-            check=True,
-        ).stdout
-
-
-def discover(rom, s, p, rows):
+def discover(rom, s, p, rows, calibration=False):
     # Stub transmit and receive only. Check guards on both sides of the map.
     mem = bytearray(rom.ljust(65536, b"\xff"))
     mem[0xAD95] = 0x22
     mem[0xFA00:0xFA0C] = bytes.fromhex(f"75817d7f{s:02x}7d0012be2580fe")
+    if calibration:
+        mem[0xfa07:0xfa0a] = bytes.fromhex("12083b")
     # Receive stub reads a different record on each call.
     stub = bytearray.fromhex("753101 900700 e0 f8 04 f0 e8 c4 f8")
     for addr in [1, *range(43, 50)]:
@@ -63,11 +48,13 @@ def discover(rom, s, p, rows):
         ).ljust(16, b"\0")
     log = simulate(
         mem,
-        f"set mem xram 0x17a {p}\nset mem xram 0x700 0\nset mem xram 0x1bc 170\nset mem xram 0x1dd 85\npc 0xfa00\nbreak 0xfa0a\nstep 30000\ndx 0x1bd 0x1dc\ndx 0x700 0x700\ndx 0x1bc 0x1bc\ndx 0x1dd 0x1dd",
+        f"set mem xram 0x17a {p}\nset mem xram 0x700 0\nset mem xram 0x1bc 170\nset mem xram 0x1dd 85\npc 0xfa00\nbreak 0xfa0a\nstep 30000\ndx 0x600 0x609\ndx 0x1bd 0x1dc\ndx 0x700 0x700\ndx 0x1bc 0x1bc\ndx 0x1dd 0x1dd",
     )
     assert all(t in log for t in ["Stop at 0x00fa0a", "0x01bc aa", "0x01dd 55"]), log[
         -700:
     ]
+    if calibration:
+        return bytes.fromhex("".join(re.findall(r"^0x060[08] ((?:[0-9a-f]{2} )+)",log,re.M)))
     bitmap = bytes.fromhex(
         "".join(re.findall(r"^0x01(?:bd|c5|cd|d5) ((?:[0-9a-f]{2} ){8})", log, re.M))
     )
@@ -310,8 +297,6 @@ step 100
 
 
 root = Path(__file__).parent
-binary, = (root / "docs").glob("Read-My-Car-*.bin")
-version = binary.stem.rsplit("-v", 1)[1]
 reference = (root / "FIRMWARE.md").read_text()
 build_id = int(re.search(r"`([0-9A-F]{2})` for v" + re.escape(version) + r"\b", reference)[1], 16)
 assert new[0x2DBA:0x2DC1] == ("v" + version + "\0").encode()
@@ -396,3 +381,24 @@ break 0x96c1
 step 500""")
 assert "Stop at 0x0096c1" in log
 print("CAN request bytes and permanent report isolation passed")
+
+if version != '1.7.0':
+    for protocol in range(1,7):
+        for service in (5,6,8):
+            extra = int(protocol!=3 or service==5)
+            packet=[9+extra+int(protocol!=3),64+service,0]+[0]*extra+[128,32,1,0]
+            assert discover(new,service,protocol,[packet])==(bytes(packet[-4:])+bytes(28),1)
+            for index in (0,2):
+                bad=packet.copy()
+                bad[index]+=32 if index==2 else -1
+                assert discover(new,service,protocol,[bad])==(bytes(32),5)
+    check_can(new,[232,233,232],232,[232])
+    check_can(new,[232,233,232],0,[232,233])
+    for page in [0,32,64]:
+        chain=[[9,65,p,0,32,0,1] for p in range(0,page,32)]
+        cache=discover(new,1,3,chain+[[5,65,page,0,0,0,0]],True)
+        assert cache[6:8]==bytes([3,0])
+        assert live_value(new,17,[127],cache)=='--'
+    cache=discover(new,1,3,[[9,65,0,0,32,0,0]],True)
+    assert live_value(new,17,[127],cache)=='127'
+    print('Extended support pages, duplicate CAN and interrupted calibration passed')

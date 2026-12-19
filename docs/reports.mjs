@@ -1,7 +1,7 @@
-import {parse,csv} from './report-format.mjs?rev=4'
+import {parse,csv} from './report-format.mjs?rev=6'
 const el=id=>document.getElementById(id)
 const buffer=new Uint8Array(1048576)
-let reader, bytes=buffer.subarray(0,0), data=parse(bytes), index=0, pending=false
+let reader, bytes=buffer.subarray(0,0), data=parse(bytes), index=0, pending
 function append(parent,tag,text){
  const node=document.createElement(tag)
  if(text!==undefined)node.textContent=text
@@ -18,7 +18,7 @@ function tables(data){
      report=row.report
      section=null
      const partial=!data.complete&&report===data.count
-     append(root,'h2','MS509 · Report '+report+(partial?' (partial)':''))
+     append(root,'h2','MS509 · '+(row.slot?'Slot '+row.slot:'Report '+report)+(partial?' (partial)':''))
    }
    if(section!==row.section||test!==tests){
      tests=test
@@ -44,6 +44,7 @@ function tables(data){
  if(!data.rows.length)append(root,'pre',data.text)
 }
 function render(){
+ clearTimeout(pending)
  pending=false
 
  data=parse(bytes)
@@ -115,7 +116,11 @@ button.onclick=async()=>{
      if(bytes.length+value.length>buffer.length)throw Error('1 MiB limit reached. Save and clear the capture.')
      buffer.set(value,bytes.length)
      bytes=buffer.subarray(0,bytes.length+value.length)
-     if(!pending){pending=true;requestAnimationFrame(render)}
+     // A full batch can contain thousands of readings. Rebuild the
+     // tables after a pause instead of rebuilding on every serial byte.
+     clearTimeout(pending)
+     pending=setTimeout(render,250)
+     if(value.length)status.textContent='Receiving data…'
    }
    status.textContent='Disconnected'
  }catch(error){

@@ -30,6 +30,7 @@ def create_server():
     lock = threading.Lock()
     state = dict(phase="ready", count=0)
     files = {"": "index.html", "app.mjs": "app.mjs", "serial.mjs": "serial.mjs"}
+    files.update({key:key for key in ["site.css","reports.html","reports.mjs","report-format.mjs"]})
     files.update({name: name for name, _ in IMAGES.values()})
 
     def progress(count):
@@ -78,7 +79,8 @@ def create_server():
                 data = data.replace(b"<title>", b"<title>Local Linux helper | ")
                 data = data.replace(b"Update your MS509", b"Linux desktop flasher")
                 return self.send(200, data, "text/html; charset=utf-8")
-            self.send(200, data, "text/javascript" if key.endswith(".mjs") else "application/octet-stream")
+            mime = {".css":"text/css", ".mjs":"text/javascript", ".html":"text/html; charset=utf-8"}
+            self.send(200, data, mime.get(Path(key).suffix, "application/octet-stream"))
 
         def do_POST(self):
             if (self.headers.get("Host") != host or self.headers.get("Origin") != origin

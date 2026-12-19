@@ -1,0 +1,80 @@
+"""Build cumulative, application versions from the reproduced base."""
+
+from hashlib import sha256
+
+from build import BODY, DOCS, NAME, ROOT, assemble_source, build, require, transform
+
+VERSIONS = ("1.7.1", "1.8.0", "1.9.0")
+BASE_SHA = "6b4892e211421971874bd4cc65d663a81bb111f2bc94e70e7545212641c9a6ea"
+OUT = ROOT / "out"
+
+
+def images():
+    base = build((DOCS / "Autel-MS509-M45PE16-Stock.bin").read_bytes())
+    require(sha256(base).hexdigest() == BASE_SHA, "Unexpected base")
+    original = transform(base[:BODY])
+    for i, version in enumerate(VERSIONS):
+        app = bytearray(original)
+        used = set()
+        for revision in VERSIONS[: i + 1]:
+            path = ROOT / "revisions" / (revision.replace(".", "") + ".asm")
+            patch = assemble_source(f"batch={int(i >= 2)}\n" + path.read_text())
+            require(not used.intersection(patch), "Overlapping revision patches")
+            allowed = REGIONS[revision]
+            for address, value in patch.items():
+                require(
+                    any(lo <= address < hi for lo, hi in allowed),
+                    f"{revision} exceeds allocation at {address:04x}",
+                )
+                app[address] = value
+            used.update(patch)
+        for addr in [0x2DBB, 0xEBAB, 0xEBB5]:
+            require(app[addr : addr + 5] == b"1.7.0", "version")
+            app[addr : addr + 5] = version.encode()
+        require(app[0x2CE6] == 0x9C, "identification")
+        app[0x2CE6] = 0x9D + i
+        date = app.index(b"2026-12-18", 0xC3BF, 0xC42F)
+        app[date : date + 10] = b"2026-12-19"
+        require(
+            app[0x970C:0x9908] == original[0x970C:0x9908] and len(app) == BODY,
+            "reserved area",
+        )
+        yield version, transform(app, True) + base[BODY:]
+
+
+# End-exclusive bounds. The former 20-glyph bitmap ends at 39d2.
+REGIONS = {
+    "1.7.1": [
+        (0x859, 0x85D),
+        (0x2982, 0x2985),
+        (0x2A70, 0x2A73),
+        (0x2AAD, 0x2AB0),
+        (0x37F2, 0x38D0),
+        (0x7FC3, 0x7FC6),
+        (0xBEF7, 0xBF0F),
+        (0xDC61, 0xDCCE),
+    ],
+    "1.8.0": [
+        (0x38D0, 0x3915),
+        (0x4D4E, 0x4D54),
+        (0x4D86, 0x4D8B),
+        (0x7B5F, 0x7B6E),
+        (0xE043, 0xE09B),
+    ],
+    "1.9.0": [
+        (0x110F, 0x111D),
+        (0x1E4A, 0x1E4D),
+        (0x1E79, 0x1E7F),
+        (0x1FB3, 0x1FB6),
+        (0x3915, 0x39D2),
+        (0xD584, 0xD587),
+    ],
+}
+
+
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    for version, data in images():
+        path = OUT / NAME.replace("1.7.0", version)
+        path.write_bytes(data)
+        print(sha256(data).hexdigest(), path.name)

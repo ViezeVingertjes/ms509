@@ -25,26 +25,40 @@ function testResult(lines){
 function blocks(chunk){
  return chunk.split('\x08\x08').map((raw,i)=>{
    const level=i&&/^[123]/.test(raw)?Number(raw[0]):0
-   const body=clean(raw.slice(level?1:0))
-   const lines=body.split(/\r\n?|\n/).map(clean).filter(Boolean)
-   return {level,body,lines}
+   const content=raw.slice(level?1:0)
+   // Batch fields carry the zero-based descriptor index, not the PID.
+   const tagged=level===2?content.split(/\x1f([A-P])([A-P])/):[]
+   const readings=[]
+   for(let j=1;j<tagged.length;j+=3){
+     const descriptor=(tagged[j].charCodeAt(0)-65)*16+tagged[j+1].charCodeAt(0)-65
+     const value=clean(tagged[j+2]).split(/[\r\n]/)[0]
+     if(value)readings.push({descriptor,value})
+   }
+   const body=readings.length?readings.map(r=>r.value).join('\n'):clean(content)
+   const lines=body.split(/\r\n?|\n/).map(clean).filter(line=>line&&!/^-{18}$/.test(line))
+   return {level,body,lines,readings}
  }).filter(block=>block.lines.length)
 }
 
 export function parse(bytes){
  const wire=new TextDecoder('windows-1252').decode(bytes).replaceAll('‚','°')
  const rows=[], groups=[], text=[]
- let count=0
- for(const chunk of wire.split('\x07\x07')){
-   const parts=blocks(chunk)
+ let count=0, lastSlot=0
+ for(const raw of wire.split('\x07\x07')){
+   // A physical MS509 can send NUL padding before the first slot.
+   // Keep the original capture untouched for raw download.
+   const chunk=raw.replace(/^\x00+(?=\x1dR[123])/,'')
+   const slot=Number(chunk.match(/^\x1dR([123])/)?.[1]||0)
+   const parts=blocks(slot?chunk.slice(3):chunk)
    if(!parts.length)continue
+   lastSlot=slot
    count++
    let section='',group='',module='',frame=0
-   const add=([name,value,unit='',min='',max='',status=''])=>{
-     rows.push({report:count,module,section,group,name,value,unit,min,max,status})
+   const add=([name,value,unit='',min='',max='',status=''],descriptor='')=>{
+     rows.push({...(slot?{slot,descriptor,frame:frame||""}:{}),report:count,module,section,group,name,value,unit,min,max,status})
    }
-   text.push('Report '+count)
-   for(const [i,{level,body,lines}] of parts.entries()){
+   text.push(slot?'Slot '+slot:'Report '+count)
+   for(const [i,{level,body,lines,readings}] of parts.entries()){
      text.push(body)
      const next=parts[i+1]?.level
      if(level===1){
@@ -56,6 +70,15 @@ export function parse(bytes){
        if(!lines.length&&next!==2&&next!==3)add(['Message',section])
      }else if(level===2){
        group=''
+       if(slot&&readings.length){
+         group='Frame '+(++frame)
+         groups.push('Slot '+slot+' · '+group+'\n'+body)
+         for(const {descriptor,value} of readings){
+           const pair=field(value)||field(value.replace(/^(.+\S) (\S+)$/,'$1  $2'))
+           add(pair||['Reading',value],descriptor)
+         }
+         continue
+       }
        // Named parents precede nested tests. Consecutive data-only
        // blocks form a sequence, while a single key/value can be metadata.
        if(next===3||(!field(lines[0])&&lines.length>1)){
@@ -71,11 +94,12 @@ export function parse(bytes){
      for(const line of lines)add(field(line)||['Message',line])
    }
  }
- return {rows,groups,count,text:text.join('\n\n'),complete:wire.trimEnd().endsWith('\x07\x07')}
+ return {rows,groups,count,text:text.join('\n\n'),complete:(!lastSlot||lastSlot===3)&&wire.trimEnd().endsWith('\x07\x07')}
 }
 
-const columns=['Report','Module','Section','Group','Field','Value','Unit','Min','Max','Status']
+const standard=['Report','Module','Section','Group','Field','Value','Unit','Min','Max','Status']
 export function csv(rows){
+ const columns=rows.some(row=>row.slot)?[...standard,'Slot','Frame','Descriptor']:standard
  const quote=v=>{
    const s=String(v)
    const guard=/^\s*[=+@-]/.test(s)&&!/^[-+]\d+(\.\d+)?$/.test(s)

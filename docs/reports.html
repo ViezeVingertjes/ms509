@@ -65,11 +65,11 @@ thead+tbody td:last-child{font-weight:bold}
 <li><b>Record in the car</b><br>Connect to OBD-II. From Home, press <b>ENTER</b> and choose <b>Diagnostics → Live Data → Record Data</b>. Choose a data set, trigger and memory slot. Follow the prompts to record.</li>
 <li><b>Finish recording</b><br>At <b>“Recording done! Playback data?”</b> choose <b>No</b>. Disconnect the scanner from the car.</li>
 <li><b>Connect to your computer</b><br>Plug in USB and stay on Home. Close other serial apps. In desktop Chrome or Edge, click <b>Connect</b> below and select the scanner’s FTDI port.</li>
-<li><b>Send the recording</b><br>On the scanner, press <b>ENTER</b> and choose <b>Print Data → Live Data</b>. Select the same memory slot and press <b>ENTER</b>.</li>
+<li><b>Send the recording</b><br>On the scanner, press <b>ENTER</b> and choose <b>Print Data → Live Data</b>. Select the same memory slot and press <b>ENTER</b>. On v1.9.0, use <b>Main Menu → Export slots</b> to send all three slots in one pass.</li>
 </ol>
 <aside><b>Experimental receiver.</b> This page only reads data. Check the preview before exporting.</aside>
 <button id="connect">Connect</button>
-<p id="hint" hidden>From Home, press <b>ENTER</b> on the scanner. Choose <b>Print Data → Live Data</b>, select the saved slot and press <b>ENTER</b>.</p>
+<p id="hint" hidden>From Home, press <b>ENTER</b> on the scanner. Choose <b>Print Data → Live Data</b>, select the saved slot and press <b>ENTER</b>. For all three slots on v1.9.0, choose <b>Export slots</b> from the main menu.</p>
 <noscript>Enable JavaScript to receive reports.</noscript>
 </section>
 <section id="results" hidden>
@@ -81,4 +81,4 @@ thead+tbody td:last-child{font-weight:bold}
 <p style="font-size:14px;margin-bottom:0">Save before leaving this page. Reports can include your VIN.</p>
 </section></main>
 <footer><span>Independent community project</span><a href="https://github.com/ViezeVingertjes/ms509/blob/main/FIRMWARE.md">Hardware and firmware guide</a></footer>
-<script type="module" src="reports.mjs?rev=4"></script></html>
+<script type="module" src="reports.mjs?rev=6"></script></html>

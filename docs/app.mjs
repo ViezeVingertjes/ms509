@@ -1,4 +1,4 @@
-import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=20'
+import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=22'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
 let image,busy=false,adapter=null
@@ -79,8 +79,14 @@ async function prepare(){
  image=null
  el('meter').hidden=true
  enable()
- button.textContent=id==='stock'?'Restore original firmware':'Install Read My Car'
- el('details').textContent=id==='stock'?'Restore the original M45PE16 application. External libraries and saved data are not restored.':'Standalone diagnostics with CAN-first detection and clearer sensor labels. Existing language and code libraries stay in place.'
+ button.textContent=id==='stock'?'Restore original firmware':'Install '+select.selectedOptions[0].textContent
+ el('details').textContent={
+  rmc:'Export all three recording slots over USB. Includes the playback shortcut, slot counts and diagnostic fixes.',
+  '1.8.0':'Open Playback Data from the main menu and see the frame count for each slot. Includes the v1.7.1 fixes.',
+  '1.7.1':'Improves sensor calibration, reply validation and duplicate CAN handling.',
+  '1.7.0':'Standalone diagnostics with CAN-first detection and clearer sensor labels.',
+  stock:'Restore the original M45PE16 application. External libraries and saved data are not restored.'
+ }[id]
  status('Checking firmware...')
  try{
   const response=await fetch(files[id],{cache:'no-store'})
@@ -135,7 +141,7 @@ button.onclick=async()=>{
   else{
    adapter=await currentAdapter(adapter,navigator.usb,log)
    const active=await transfer(port,select.value,image,update,undefined,undefined,adapter,log)
-   if(select.value==='rmc'){
+   if(select.value!=='stock'){
     el('phase').textContent='Checking restart'
     try{reported=await versionAfterRestart(active,log)}
     catch{log('Restart check unavailable')}
@@ -145,7 +151,7 @@ button.onclick=async()=>{
   log('Transfer complete')
   el('phase').textContent='Transfer complete'
   if(reported){
-   const same=files.rmc.endsWith('-v'+reported+'.bin')
+   const same=files[select.value].endsWith('-v'+reported+'.bin')
    el('phase').textContent=same?'Restart confirmed':'Check installed version'
    status(same?'Read My Car v'+reported+' is running. You can disconnect USB.':'Scanner reported v'+reported+'. Check the screen before continuing.')
   }else status('All 954 blocks acknowledged. Wait for the scanner to restart and check its menu.')
