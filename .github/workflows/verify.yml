@@ -44,6 +44,9 @@ jobs:
           node test.mjs
           node test_reports.mjs
           python3 test_flash_linux.py
+          python3 bench.py --check
+          python3 test_bench.py
+          node test/bench-browser.mjs
           jq -er '.images[].id' docs/versions.json | while IFS= read -r id; do
             python3 flash_linux.py --check --version "$id"
           done
