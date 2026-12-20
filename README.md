@@ -17,13 +17,17 @@ Install Read My Car v1.9.0 or restore the original application with a USB cable 
 
 ## Firmware versions
 
+**v2.0.0 is a local test candidate.** The owner must validate the RAM probe, early recovery and full install on the bench, in that order. Keep using the stable release until validation is complete.
+
 These cumulative builds have passed offline tests. A physical scanner booted v1.9.0 and sent three no-data responses over USB. Populated recordings and vehicle diagnostics still need hardware testing. The flasher defaults to v1.9.0. Earlier versions remain selectable. See [firmware tests and limitations](FIRMWARE.md#firmware-versions) and [build instructions](firmware/README.md#cumulative-versions).
 
 | Version | Changes |
 | --- | --- |
+| 1.7.0 | Base release with CAN-first discovery, calibration and USB entry. |
 | 1.7.1 | Validates additional support replies, handles repeated CAN replies and shows a missing reading when sensor calibration is uncertain. |
 | 1.8.0 | Adds **Main Menu → Playback Data** and shows recorded frame counts in **Select Memory**. A count of 00 means empty. A count of ?? means the stored count is out of range. |
 | 1.9.0 | Adds **Main Menu → Export slots**. Connect the Reports page by USB first. This command sends all three slots in order. **Print Data** remains available for a single recording or diagnostic report. |
+| 2.0.0 | Test only. Early LEFT recovery, confirmation on the scanner, install checksum and safer recording playback. |
 
 For a local preview run `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` from the repository root and open [the local flasher](http://127.0.0.1:8080/) or [Reports](http://127.0.0.1:8080/reports.html). Selecting a version verifies the file. Installation requires separate confirmation.
 
@@ -48,11 +52,13 @@ Check the marking on the small eight-pin memory chip at **U12** with all cables 
 
 ## Install in three steps
 
-1. **Connect by USB only.** Disconnect from the car. On Read My Car v1.1.0 or later, leave the scanner at Home. On stock firmware or v1.0.0, hold **LEFT** while plugging in USB. Release when the PC screen appears.
-2. **Install Read My Car.** Close serial tools and disconnect other FTDI adapters. Confirm compatibility in the [web flasher](https://viezevingertjes.github.io/ms509/) and click **Install Read My Car**. Choose the same scanner in each browser prompt. Your browser may ask for both USB and serial access. If asked, click the same button again.
-3. **Wait for restart.** Keep USB connected, the tab visible and the computer awake. A blank screen during transfer can be normal. Look for **Read My Car** and the selected version, then check ENTER for Menu and ESC for Setup.
+1. **Connect by USB only.** Disconnect from the car. On Read My Car v1.1.1 or later, leave the scanner at Home. On stock firmware or earlier builds, hold **LEFT** while plugging in USB. Release when the PC screen appears.
+2. **Install Read My Car.** Close serial tools and disconnect other FTDI adapters. Confirm compatibility in the [web flasher](https://viezevingertjes.github.io/ms509/) and click **Install Read My Car**. Choose the same scanner in each browser prompt. Your browser may ask for both USB and serial access. If asked, click the same button again. If identification is silent, check U12 again and make sure the scanner is already in PC mode. When updating **from v2.0.0**, press ENTER on the scanner to continue, including when restoring stock. ESC or a 30-second timeout cancels before programming.
+3. **Wait for restart.** Keep USB connected, the tab visible and the computer awake. A blank screen during transfer can be normal. On a checksum mismatch, follow the recovery instructions. A build number alone confirms only the reported version. Look for **Read My Car** and the selected version, then check ENTER for Menu and ESC for Setup.
 
 ## What changes
+
+In v2.0.0, holding LEFT at power-up enters the original updater before the community menus run. The web and Linux installers can start from Home. Installing **from v1.9.0 to v2.0.0** needs no scanner prompt. After restart the installers compare the v2 application checksum and build with the selected image. Only a match shows **Verified**. Older images still use version checks. A stock restore needs a visual check.
 
 - On CAN vehicles, **Read Codes > Permanent DTCs** checks for [permanent emissions codes](FIRMWARE.md#permanent-codes). This view leaves your saved reports intact.
 - Tool Information shows the firmware build date and software version. The factory record and installed library stay intact.
@@ -101,7 +107,7 @@ Open **Connection log** and click **Download log** before closing the tab. The l
 | Log entry | Meaning |
 | --- | --- |
 | Automatic PC mode confirmed | The scanner acknowledged the request to leave Home. |
-| Replacement port confirmed | Chrome replaced the old serial port during USB reset. The flasher found the new one. |
+| Reconnect: replacement port | Chrome replaced the old serial port during USB reset. The flasher found the new one. |
 | Serial port open | The browser has access to the adapter. This does not establish a bootloader connection. |
 | Handshake requests with reply length 0 | No reply reached the browser. No firmware blocks were sent. |
 | Download signature confirmed | An update session has started. Keep USB connected. |
@@ -112,7 +118,7 @@ Open **Connection log** and click **Download log** before closing the tab. The l
 
 **No port listed?** Try a data-capable USB cable, close other serial apps and check that the FTDI adapter appears in your operating system. Use a desktop browser with Web Serial support.
 
-**Transfer stopped?** Wait until the flasher reports it has stopped. Re-enter PC mode with LEFT, choose **Restore original firmware** and retry on a stable connection. If PC mode is unavailable, stop. The browser cannot repair a damaged bootloader.
+**Transfer stopped?** Keep USB connected until the scanner stops responding. Unplug USB. Hold LEFT while plugging USB back in. When PC mode appears, choose **Restore original firmware** and retry on a stable connection. If PC mode is unavailable, stop. The browser cannot repair a damaged bootloader.
 
 **Reporting a problem?** [Open an issue](https://github.com/ViezeVingertjes/ms509/issues) with chip marking, firmware version, browser, operating system and the last confirmed block. Remove VINs, device serials and personal data.
 

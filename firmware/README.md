@@ -62,3 +62,26 @@ The scan excludes assembled bytes, generated tables, reserved code, revision all
 The stock XRAM scan checks direct DPTR loads and paged MOVX instructions immediately following a P2 load. The high addresses 0x0E6A and 0x0E7E feed MOVC table readers. No direct XRAM reference was found in 0x05BE–0x0FFF. The scan cannot establish physical RAM capacity or rule out computed accesses.
 
 The original gaps total only 33 bytes. For the 2.0.0 candidate, the 70 Mode 06 rows (including the sentinel) share conversion constants. This frees 0x0CD0–0x0E4A for the Home and playback changes. The emulator compares both readers with the original on every row. The early LEFT stub uses three unused cases in the generic copy routine. The three callers select the unchanged XRAM-to-XRAM case. The recovery tests guard this assumption.
+
+## Verify the candidate
+
+Use SDCC 4.5.0, uCsim 0.8.15, GNU binutils, Python 3.10 or later and Node 22 or later. Set `MS509_UCSIM=s51` when the emulator uses that name. From a Git checkout with the tools on PATH run
+
+```sh
+python3 firmware/versions.py --verify
+node test.mjs
+node test_reports.mjs
+python3 test_flash_linux.py
+```
+
+The verify command rebuilds every version, compares published bytes, runs the emulator suites and regenerates the populated report fixture. The remaining suites exercise fake transports and report parsing. These commands do not connect to a scanner. Use `python3 firmware/sums.py` to print the checked file hashes.
+
+After an intentional change to the test candidate, `python3 firmware/versions.py --write-manifest` writes its image and refreshes its SHA-256 and Fletcher-16. Update the hash table in FIRMWARE.md and repeat verification. The builder refuses to update a stable candidate.
+
+## Owner lab sequence
+
+Use only a confirmed M45PE16 scanner disconnected from the vehicle. Neither lab image belongs in docs or a release. Stop on any failed or uncertain step. Keep the screen photos, raw capture, terminal output and browser logs private.
+
+1. Build with `python3 firmware/lab.py xram`. The 0xAE lab image replaces Export slots with an external RAM probe. Single-slot printing is disabled while its code area is borrowed. The lab-only Linux option requires a matching entry in firmware/out/lab/LAB.json and the word LAB. Connect Reports at 57600 before choosing Export slots. Wait for the result, photograph the LCD and save all 16 raw bytes. Each byte covers a 64-byte block starting at 0x0400 in ascending order. Zero means pass. One means failure. The probe tests aliases and restores original memory. Reinstall v1.9.0. Confirm the RAM map before proceeding.
+2. Only after the RAM check passes, build with `python3 firmware/lab.py stub`. The 0xAF image contains v1.9.0 with the early LEFT route. Check normal boot, LEFT at power-up, stock restore and v1.9.0 reinstall.
+3. Only after the stub checks pass, test the full candidate locally. Keep 1.9.0 as default until the complete bench run passes. Record both download signatures and the original or replacement port branch for each transfer.

@@ -38,12 +38,18 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
 | Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0, `9D` for v1.7.1, `9E` for v1.8.0, `9F` for v1.9.0, `A0` for v2.0.0 |
-| Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
+| Home (v1.1.0 through v1.9.0) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
+| Request update from v2.0.0 Home | `00 52 4D 43 2D 50 43 0A` | `7A` after the prompt appears, then `7B` on ENTER or `7C` on ESC or timeout |
+| Check v2 application | `00 52 4D 43 2D 50 43 23` | `A0`, sum high, sum low, `A0` |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |
 | Finish | `55 AA 45 4E 44` three times | Observe reboot |
 
 The version request leaves the scanner at Home. It identifies the application build only. It cannot identify U12. Stock firmware and v1.1.0 do not support this query.
+
+The installers pace each query byte by 80 ms. A silent identification requires explicit confirmation of U12 and manual PC mode. The confirmation prompt runs for 250 stock delay calls of 120 ms each. The flasher allows 35 seconds after the prompt. Any other input is ignored while waiting for the decision. Only an explicit acceptance proceeds. LEFT at power-up remains a physical recovery path.
+
+Fletcher-16 covers decoded code bytes 0x0000 through 0xEE67 inclusive. Both sums start at zero. Add each byte to the low sum, then the low sum to the high sum, reducing both modulo 255. The checksum excludes the 24 file padding bytes. A silent checksum query falls back to a build check. A mismatched checksum requires recovery. The checksum detects corruption and provides no authentication.
 
 The Home request alone does not erase the application. Older versions require manual PC mode. On Linux, close the serial connection and reset the adapter between entry and the program handshake. The reference scanner sent a sixth byte after every five-byte block confirmation. Discard buffered trailing bytes before sending another block. Retry the same address on a timeout or malformed confirmation, up to five attempts total. After a successful retry both installers wait 550 ms for late duplicates before continuing. Replies do not carry a block number, so this cannot rule out every delayed reply.
 
@@ -136,12 +142,12 @@ Run `node test.mjs` with Node.js 22 or newer. It checks both images, frame order
 
 If Chrome opens the port but the scanner stays on the PC screen, use the [project ZIP](https://github.com/ViezeVingertjes/ms509/archive/refs/heads/main.zip). Extract it and open a terminal in the extracted folder. Chrome on Linux completed a full browser transfer on the test scanner. Windows hardware testing is still pending. The Linux tool uses the USB reset and serial transfer sequence used on the test scanner.
 
-1. Close the browser flasher and other serial apps. Disconnect other FTDI adapters. Confirm the scanner is an MS509 M45PE16 in PC mode on USB only.
+1. Close the browser flasher and other serial apps. Disconnect other FTDI adapters. Confirm U12 is M45PE16 and connect USB only. Use Home for v1.1.1 or later. For stock or older versions, hold LEFT at power-up.
 2. Install Python 3 and pyserial. On Debian or Ubuntu the package is `python3-serial`. Your account needs access to both the USB device and the serial port.
 3. Run `python3 flash_linux.py --check` to verify the image without opening USB.
-4. Run `python3 flash_linux.py --browser`. A private page opens on your computer. Choose the image and confirm PC mode. Clicking Install starts the transfer. There is no browser port picker. Leave the terminal open through the restart. The link accepts one installation and expires after ten minutes of inactivity.
+4. Run `python3 flash_linux.py --browser`. A private page opens on your computer. Choose the image and confirm the model. Clicking Install starts identification. Follow the prompts on both screens. There is no browser port picker. Leave the terminal open through the restart. The link accepts one installation and expires after ten minutes of inactivity.
 
-For terminal-only installation, run `python3 flash_linux.py` to install Read My Car or `python3 flash_linux.py --stock` to restore the original application. Check the image name and port before typing `FLASH`. Leave USB connected until the scanner restarts.
+For terminal-only installation, run `python3 flash_linux.py` to install Read My Car or `python3 flash_linux.py --stock` to restore the original application. Check the image name and port before typing `FLASH`. If identification is silent, type `YES` only after checking U12 and confirming the PC screen. From v2.0.0 Home, press ENTER on the scanner to approve the transfer. Leave USB connected until the scanner restarts.
 
 ## System Status
 
@@ -185,7 +191,7 @@ Static observations from the decoded M45PE16 v1.7.0 application. Addresses are h
 
 ## Firmware versions
 
-All three images target the M45PE16 MS509. The changes are cumulative. The flasher selects v1.9.0 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators. Populated recordings and vehicle diagnostics still need hardware verification.
+All images target the M45PE16 MS509. The changes are cumulative. The flasher selects v1.9.0 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators. Populated recordings and vehicle diagnostics still need hardware verification.
 
 ### v1.7.1
 
@@ -221,3 +227,79 @@ The batch skips invalid field counts, invalid descriptor indices and counts outs
 - Linux drains late acknowledgements before each write and checks the physical USB path and adapter identity across opens, reset and restart. The helper rejects duplicate confirmations and suppresses driver details in logs.
 - The page supports ChromeOS reset, explains the Android limitation, warns about background tabs, bounds helper polling and guides recovery on checksum mismatch. Both pages refuse framing and enforce a same-origin content security policy.
 - Reports recover slot headers after leading noise, strip undefined Windows-1252 bytes and preserve signed decimal numbers in CSV. Large previews cap at 2,000 rows while dated downloads keep the full capture. A populated emulator fixture checks field 19 and its unit.
+
+## v2.0.0 offline validation
+
+The v1.7.0 tag predates the published sources. Reproduce that image with the current base builder. The v1.7.1, v1.8.0 and v1.9.0 images build cumulatively. All four must match their published files byte for byte.
+
+The 2.0.0 candidate is for offline validation until the owner completes the staged bench checks. Its manifest status is test and the default remains 1.9.0. A simulated reset with LEFT released matches the first 200,000 v1.9.0 instructions after excluding the lab stub. With LEFT held, both the stub and candidate reach 0x970C even with noncritical overlays poisoned. The updater still uses the protected display and language paths listed below. No STC programmer recovery is assumed.
+
+The checksum test injects UART input without altering the measured ROM. It checks all four output bytes and a limit of 2,000,000 machine cycles. A scan found no direct watchdog writes to SFR 0xE1 or 0xC1. The emulator checks stack headroom under Timer 1, all 256 descriptor indices, damaged slots, prompt decisions, LCD glyphs, cached protocol, tagged export, legacy printing and both Mode 06 readers. Physical RAM independence, clock timing, actual USB signatures, reconnect behavior and vehicle operation still require hardware evidence.
+
+- Home moves the token index out of the text buffer, resynchronizes after a repeated R and suspends the cached protocol family to suppress K-line traffic.
+- Playback substitutes missing readings for invalid descriptors and bounds label copies. Export rejects damaged slot metadata. Tagged export uses its own flag so a menu cursor cannot change legacy print framing.
+- The Mode 06 readers share conversion constants to make room for the new code. Emulator tests compare all 70 rows with the original readers, including the sentinel.
+
+## Recovery-critical code
+
+End addresses are exclusive. The reset hook redirects to the early check. LEFT selects stock initialization and the unchanged updater. The normal route resumes the stock initializer.
+
+| Code range | Purpose |
+| --- | --- |
+| `0xD376–0xD379` | early LEFT recovery |
+| `0x1C73–0x1CC3` | early LEFT recovery |
+| `0x1CE3–0x1D0D` | early LEFT recovery |
+| `0x1D32–0x1D3F` | early LEFT recovery |
+| `0x970C–0x9908` | stock updater |
+| `0xD584–0xD587` | updater label lookup |
+| `0x0940–0x0945` | label family check |
+| `0x0949–0x094F` | stock label check |
+| `0x096E–0x0971` | stock label dispatch |
+| `0x2B59–0x2B5C` | label namespace |
+| `0x2B75–0x2B7B` | stock label namespace |
+| `0x2B7F–0x2B88` | stock unit check |
+| `0x2B8D–0x2B94` | stock lookup tail |
+| `0xDBFD–0xDC00` | updater directory reload at 980C |
+| `0x32BC–0x32C6` | alternate directory read |
+| `0x3FA3–0x3FAD` | alternate directory marker |
+| `0x2A70–0x2A79` | second marker dispatch |
+| `0x3F5B–0x3F61` | stock directory fallback |
+| `0x386C–0x38A1` | 1.7.1 directory validation |
+| `0x3915–0x3920` | 1.9.0 label family dispatch |
+
+## External RAM map
+
+These addresses are provisional until the owner probe confirms independent memory. The first ten bytes hold calibration data. The next 16 hold monitor and code state. The service byte ends the 1.x map. The last three bytes isolate Home and export state.
+
+| Symbol | Address |
+| --- | --- |
+| `x_range_0` | `0x0600` |
+| `x_range_1` | `0x0601` |
+| `x_range_2` | `0x0602` |
+| `x_range_3` | `0x0603` |
+| `x_range_default` | `0x0604` |
+| `x_airflow` | `0x0605` |
+| `x_required` | `0x0606` |
+| `x_valid` | `0x0607` |
+| `x_family` | `0x0608` |
+| `x_snapshot` | `0x0609` |
+| `x_monitor_0` | `0x060a` |
+| `x_monitor_1` | `0x060b` |
+| `x_monitor_2` | `0x060c` |
+| `x_monitor_3` | `0x060d` |
+| `x_monitor_4` | `0x060e` |
+| `x_monitor_5` | `0x060f` |
+| `x_monitor_6` | `0x0610` |
+| `x_monitor_7` | `0x0611` |
+| `x_monitor_8` | `0x0612` |
+| `x_monitor_9` | `0x0613` |
+| `x_monitor_10` | `0x0614` |
+| `x_monitor_11` | `0x0615` |
+| `x_code_total` | `0x0616` |
+| `x_status_error` | `0x0617` |
+| `x_ignition` | `0x0618` |
+| `x_code_count` | `0x0619` |
+| `x_service` | `0x061a` |
+| `x_home_state` | `0x061b` |
+| `x_export_flag` | `0x061c` |
+| `x_saved_family` | `0x061d` |

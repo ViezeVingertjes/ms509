@@ -90,3 +90,22 @@ class RepositoryTests(unittest.TestCase):
              patch('builtins.print') as output:
             build.tool_versions()
             output.assert_any_call("Warning: tested with sdcc 4.5.0", file=sys.stderr)
+
+    def test_docs_v200(self):
+        from firmware import recovery
+        reference = (ROOT / 'FIRMWARE.md').read_text()
+        readme = (ROOT / 'README.md').read_text()
+        for token in ('7A', '7C', '52 4D 43 2D 50 43 23'):
+            self.assertIn(token, reference.split('## USB program update')[1].split('## ')[0])
+        self.assertIn('v1.7.0 tag predates the published sources', reference)
+        table = reference.split('## Recovery-critical code\n')[1].split('## ')[0]
+        self.assertCountEqual(
+            re.findall(r'\| `(0x[0-9A-F]{4}–0x[0-9A-F]{4})`', table),
+            [f'0x{lo:04X}–0x{hi:04X}' for lo, hi, _ in recovery.RECOVERY_CRITICAL])
+        ram = reference.split('## External RAM map\n')[1].split('## ')[0]
+        self.assertCountEqual(
+            re.findall(r'\| `(x_\w+)` \| `(0x[\da-f]+)`', ram),
+            re.findall(r'^(x_\w+)\s*=\s*(0x[\da-f]+)', (ROOT/'firmware/xram.inc').read_text(), re.M))
+        self.assertCountEqual(
+            re.findall(r'^\| (\d+\.\d+\.\d+) \|', readme, re.M),
+            [entry['version'] for entry in manifest.load()['images'] if entry['version']])
