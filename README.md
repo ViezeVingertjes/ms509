@@ -89,7 +89,7 @@ This installer updates the application only. It retains the existing languages, 
 | :---: | :---: | :---: |
 | ![Read My Car startup](docs/startup.png) | ![Menu and setup shortcuts](docs/home.png) | ![English diagnostic menu](docs/menu2-1.png) |
 
-LCD previews rendered from the firmware at 128 × 64 pixels and enlarged for readability.
+LCD previews rendered from the v2.0.1 firmware at 128 × 64 pixels and enlarged for readability.
 
 ## Vehicle compatibility
 
