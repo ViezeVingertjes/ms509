@@ -81,5 +81,18 @@
       "default": false,
       "details": "Restore the original M45PE16 application. External libraries and saved data are not restored."
     }
-  ]
+  ],
+  "legacyBuilds": {
+    "145": "1.1.1",
+    "146": "1.2.0",
+    "147": "1.3.0",
+    "148": "1.3.1",
+    "149": "1.4.0",
+    "150": "1.4.1",
+    "151": "1.5.0",
+    "152": "1.5.1",
+    "153": "1.6.0",
+    "154": "1.6.1",
+    "155": "1.6.2"
+  }
 }

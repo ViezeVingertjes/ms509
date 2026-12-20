@@ -1,4 +1,4 @@
-import {parse,csv} from './report-format.mjs?rev=6'
+import {parse,csv} from './report-format.mjs?rev=23'
 const el=id=>document.getElementById(id)
 const buffer=new Uint8Array(1048576)
 let reader, bytes=buffer.subarray(0,0), data=parse(bytes), index=0, pending

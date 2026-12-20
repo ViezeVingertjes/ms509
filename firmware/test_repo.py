@@ -41,3 +41,11 @@ class RepositoryTests(unittest.TestCase):
     def test_firmware_md_hashes(self):
         rows = re.findall(r'\(docs/([^)]+\.bin)\) \| `([a-f0-9]{64})`', (ROOT / 'FIRMWARE.md').read_text())
         self.assertCountEqual(rows, [(i['file'], i['sha256']) for i in manifest.load()['images']])
+
+    def test_rev_consistent(self):
+        rev = str(manifest.load()['rev'])
+        docs = ROOT / 'docs'
+        for page in [*docs.glob('*.html'), *docs.glob('*.mjs')]:
+            for value in re.findall(r'\?rev=([\w.-]+)', page.read_text()):
+                self.assertEqual(value, rev, page.name)
+        self.assertNotIn('v1.', (docs / 'index.html').read_text())

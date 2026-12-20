@@ -6,18 +6,11 @@ import os
 from pathlib import Path
 import time
 
-IMAGES = {
-    "1.7.1": ("Read-My-Car-MS509-M45PE16-v1.7.1.bin",
-              "ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049"),
-    "1.8.0": ("Read-My-Car-MS509-M45PE16-v1.8.0.bin",
-              "b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0"),
-    "rmc": ("Read-My-Car-MS509-M45PE16-v1.9.0.bin",
-              "2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9"),
-    "1.7.0": ("Read-My-Car-MS509-M45PE16-v1.7.0.bin",
-            "6b4892e211421971874bd4cc65d663a81bb111f2bc94e70e7545212641c9a6ea"),
-    "stock": ("Autel-MS509-M45PE16-Stock.bin",
-              "d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df"),
-}
+from firmware.manifest import load
+
+MANIFEST = load()
+IMAGES = {entry["id"]: entry for entry in MANIFEST["images"]}
+DEFAULT = next(entry["id"] for entry in IMAGES.values() if entry["default"])
 
 
 def require(ok, message):
@@ -25,8 +18,8 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
-def prepare(name):
-    filename, digest = IMAGES[name]
+def prepare(image: dict) -> list[bytes]:
+    filename, digest = image["file"], image["sha256"]
     data = (Path(__file__).resolve().parent / "docs" / filename).read_bytes()
     require(len(data) == 61056 and hashlib.sha256(data).hexdigest() == digest,
             "Firmware verification failed")
@@ -101,7 +94,7 @@ def adapter():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     versions = parser.add_mutually_exclusive_group()
-    versions.add_argument("--version", choices=["1.7.0","1.7.1","1.8.0","1.9.0"], help="select Read My Car version (default 1.9.0)")
+    versions.add_argument("--version", choices=list(IMAGES), help=f"select firmware (default {DEFAULT})")
     versions.add_argument("--stock", action="store_true", help="restore the original application")
     parser.add_argument("--check", action="store_true", help="verify files without opening USB")
     parser.add_argument("--browser", action="store_true", help="open a local browser window")
@@ -111,9 +104,9 @@ def main():
         from local_ui import launch
         launch()
         return
-    name = "stock" if args.stock else ("rmc" if args.version in (None, "1.9.0") else args.version)
-    blocks = prepare(name)
-    print(IMAGES[name][0], "verified", len(blocks), "blocks")
+    image = IMAGES["stock" if args.stock else args.version or DEFAULT]
+    blocks = prepare(image)
+    print(image["file"], "verified", len(blocks), "blocks")
     if args.check:
         return
     import serial

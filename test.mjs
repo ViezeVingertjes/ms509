@@ -1,9 +1,17 @@
 import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {transfer,verify,hashes,files,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
-for(const id of Object.keys(hashes))for(const signature of [[85,170,68,111,119,110],[83,84,68,111,119,110]])for(const extra of [0,4]){
+import {transfer,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
+import {loadManifest,visibleImages,verify} from './docs/manifest.mjs'
+const manifest=await loadManifest(async path=>({ok:true,json:async()=>JSON.parse(await readFile(new URL('./docs/'+path,import.meta.url)))}))
+const candidate={status:'test'}
+const staged={images:[...manifest.images,candidate]}
+for(const [host,native,visible] of [['viezevingertjes.github.io',false,false],['localhost',false,true],['127.0.0.1',false,true],['example.com',true,true]]){
+ assert.equal(visibleImages(staged,host,native).includes(candidate),visible)
+}
+const current=manifest.images.find(i=>i.default)
+for(const image of manifest.images)for(const signature of [[85,170,68,111,119,110],[83,84,68,111,119,110]])for(const extra of [0,4]){
  let ms=0
- const bytes=new Uint8Array(await readFile(new URL('./docs/'+files[id],import.meta.url)))
+ const bytes=new Uint8Array(await readFile(new URL('./docs/'+image.file,import.meta.url)))
  let controller,n=0,end=0,retries=0,bad=false
  const port={
   getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
@@ -29,7 +37,7 @@ for(const id of Object.keys(hashes))for(const signature of [[85,170,68,111,119,1
   }})
  }
  const events=[]
- await transfer(port,id,bytes,()=>{},async delay=>{ms+=delay},()=>ms,null,s=>events.push(s))
+ await transfer(port,image,bytes,()=>{},async delay=>{ms+=delay},()=>ms,null,s=>events.push(s))
  assert.ok(events.some(s=>s.startsWith('Download signature confirmed')))
  assert.equal(events.filter(s=>s.startsWith('Block 1 attempt')).length,extra?0:3)
  assert.ok(events.includes('Confirmed 954 blocks'))
@@ -38,11 +46,11 @@ for(const id of Object.keys(hashes))for(const signature of [[85,170,68,111,119,1
  assert.ok(events.includes('Discarded buffered bytes '+(extra?0:954)))
  assert.ok(events.includes('Block 2 attempt 1 reply length 5'))
  bytes[0]^=1
- await assert.rejects(verify(bytes,id))
- console.log(id,signature[0]===83?'STDown':'Down',signature.length+extra,'bytes passed')
+ await assert.rejects(verify(bytes,image))
+ console.log(image.id,signature[0]===83?'STDown':'Down',signature.length+extra,'bytes passed')
 }
 
-const bytes=new Uint8Array(await readFile(new URL('./docs/'+files.rmc,import.meta.url)))
+const bytes=new Uint8Array(await readFile(new URL('./docs/'+current.file,import.meta.url)))
 for(const response of [[],[85,170,68],[83,84,68,111,119],[85,170,68,111,119,0],Array(10).fill(0)]){
  let clock=0,controller,writes=0,closed=false
  const port={
@@ -56,7 +64,7 @@ for(const response of [[],[85,170,68],[83,84,68,111,119],[85,170,68,111,119,0],A
   }})
  }
  const log=[]
- await assert.rejects(transfer(port,'rmc',bytes,()=>{},async ms=>{clock+=ms},()=>clock,null,line=>log.push(line)),/No firmware blocks sent/)
+ await assert.rejects(transfer(port,current,bytes,()=>{},async ms=>{clock+=ms},()=>clock,null,line=>log.push(line)),/No firmware blocks sent/)
  assert.ok(log.includes('Handshake requests '+writes+', reply length '+response.length))
  assert.ok(log.some(s=>s.endsWith('confirmed blocks 0')))
  assert.ok(closed&&writes>0&&writes<=500)
@@ -135,7 +143,7 @@ console.log('USB identity and log privacy passed')
    controller.enqueue(Uint8Array.of(85,170,68,79,0,85,170,68,79,78))
   }})
  }
- await assert.rejects(transfer(port,'rmc',bytes,()=>{},async ms=>{clock+=ms},()=>clock),/Unexpected reply at block 1 after 5 attempts/)
+ await assert.rejects(transfer(port,current,bytes,()=>{},async ms=>{clock+=ms},()=>clock),/Unexpected reply at block 1 after 5 attempts/)
  assert.equal(tries,5)
 }
 
@@ -175,7 +183,7 @@ for(const delays of [[5000,0],[4000,5000],[0]]){
  const serial={getPorts:async()=>[port],addEventListener(){},removeEventListener(){}}
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serial}})
  const adapter={...device,async open(){},async close(){},async reset(){resets++}}
- const result=transfer(port,'rmc',bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,s=>log.push(s))
+ const result=transfer(port,current,bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,s=>log.push(s))
  const timeout=delays.at(-1)>0
  if(timeout)await assert.rejects(result,/delayed twice/)
  else await result
@@ -203,7 +211,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
    if(a[3]){assert.equal(a[3],64);second++}
   }})
  }
- await assert.rejects(transfer(port,'rmc',bytes,()=>{},async ms=>{
+ await assert.rejects(transfer(port,current,bytes,()=>{},async ms=>{
   clock+=ms
   if(duplicate&&ms>=500){ack();duplicate=false}
  },()=>clock),/No reply at block 2/)
@@ -225,29 +233,20 @@ for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148
   }})
  }
  navigator.serial.getPorts=async()=>[port]
- assert.equal(await versionAfterRestart(port,()=>{},async t=>{ms+=t},()=>ms),expected)
+ assert.equal(await versionAfterRestart(port,()=>{},manifest,async t=>{ms+=t},()=>ms),expected)
  assert.deepEqual(written,Array(response==='slow'?2:expected?1:3).fill([0,82,77,67,45,80,67,63]).flat())
 }
 console.log('Duplicate reply isolation and read-only version check passed')
 
 const readText=path=>readFile(new URL(path,import.meta.url),'utf8')
-const version=files.rmc.match(/-v(\d+\.\d+\.\d+)\.bin$/)[1]
 const page=await readText('./docs/index.html')
-assert.equal(version,'1.9.0')
-assert.ok(page.includes('<select id="image" aria-label="Firmware"><option value="rmc">Read My Car v'+version+'</option>'))
-for(const id of Object.keys(files))assert.ok(page.includes('<option value="'+id+'">'))
+assert.ok(page.includes('<select id="image" aria-label="Firmware"></select>'))
 const app=await readText('./docs/app.mjs')
-const revision=page.match(/app\.mjs\?rev=(\d+)/)[1]
-assert.ok(app.includes('serial.mjs?rev='+revision))
-assert.ok(page.includes('Read My Car v'+version+'</option>'))
-for(const path of ['./README.md','./docs/index.html']){
- assert.ok((await readText(path)).includes('/releases/tag/v'+version),path)
-}
-for(const path of ['./flash_linux.py','./FIRMWARE.md']){
- const content=await readText(path)
- for(const id of Object.keys(files)){
-  assert.ok(content.includes(files[id]),path+' '+files[id])
-  assert.ok(content.includes(hashes[id]),path+' '+id)
- }
+assert.ok(app.includes('serial.mjs?rev='+manifest.rev))
+assert.ok((await readText('./README.md')).includes('/releases/tag/v'+current.version))
+const reference=await readText('./FIRMWARE.md')
+for(const image of manifest.images){
+ assert.ok(reference.includes(image.file))
+ assert.ok(reference.includes(image.sha256))
 }
 console.log('Installer versions, release links and published hashes agree')

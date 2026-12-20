@@ -1,7 +1,8 @@
-import {verify,transfer,files,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=22'
+import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=23'
+import {transfer,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=23'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
-let image,busy=false,adapter=null
+let manifest,images,image,busy=false,adapter=null
 const back=el('return')
 const native=document.documentElement.dataset.native==='linux'&&location.hostname==='127.0.0.1'
 
@@ -80,18 +81,13 @@ async function prepare(){
  el('meter').hidden=true
  enable()
  button.textContent=id==='stock'?'Restore original firmware':'Install '+select.selectedOptions[0].textContent
- el('details').textContent={
-  rmc:'Export all three recording slots over USB. Includes the playback shortcut, slot counts and diagnostic fixes.',
-  '1.8.0':'Open Playback Data from the main menu and see the frame count for each slot. Includes the v1.7.1 fixes.',
-  '1.7.1':'Improves sensor calibration, reply validation and duplicate CAN handling.',
-  '1.7.0':'Standalone diagnostics with CAN-first detection and clearer sensor labels.',
-  stock:'Restore the original M45PE16 application. External libraries and saved data are not restored.'
- }[id]
+ const entry=images.get(id)
+ el('details').textContent=entry.details
  status('Checking firmware...')
  try{
-  const response=await fetch(files[id],{cache:'no-store'})
+  const response=await fetch(entry.file,{cache:'no-store'})
   const bytes=new Uint8Array(await response.arrayBuffer())
-  await verify(bytes,id)
+  await verify(bytes,entry)
   if(select.value!==id)return
   image=bytes
   status(native||navigator.serial?'Image verified (61,056 bytes)':'Web Serial unavailable. Open this site in desktop Chrome or Edge over HTTPS.')
@@ -105,7 +101,7 @@ button.onclick=async()=>{
  button.disabled=select.disabled=check.disabled=true
  let reported,lock,selected=false,started,stopped=false,programming=false
  try{
-  log('Install selected: '+files[select.value])
+  log('Install selected: '+images.get(select.value).file)
   const port=native?null:await choose()
   if(!native&&!port){
    status('USB adapter selected. Click the same button again to choose the serial port.')
@@ -140,10 +136,10 @@ button.onclick=async()=>{
   if(native)await desktopTransfer(select.value,update)
   else{
    adapter=await currentAdapter(adapter,navigator.usb,log)
-   const active=await transfer(port,select.value,image,update,undefined,undefined,adapter,log)
+   const active=await transfer(port,images.get(select.value),image,update,undefined,undefined,adapter,log)
    if(select.value!=='stock'){
     el('phase').textContent='Checking restart'
-    try{reported=await versionAfterRestart(active,log)}
+    try{reported=await versionAfterRestart(active,log,manifest)}
     catch{log('Restart check unavailable')}
     log(reported?'Scanner reported v'+reported:'No version reply. Check the screen.')
    }
@@ -151,7 +147,7 @@ button.onclick=async()=>{
   log('Transfer complete')
   el('phase').textContent='Transfer complete'
   if(reported){
-   const same=files[select.value].endsWith('-v'+reported+'.bin')
+   const same=images.get(select.value).version===reported
    el('phase').textContent=same?'Restart confirmed':'Check installed version'
    status(same?'Read My Car v'+reported+' is running. You can disconnect USB.':'Scanner reported v'+reported+'. Check the screen before continuing.')
   }else status('All 954 blocks acknowledged. Wait for the scanner to restart and check its menu.')
@@ -177,4 +173,11 @@ button.onclick=async()=>{
 }
 check.onchange=enable
 select.onchange=prepare
-prepare()
+enable()
+try{
+ manifest=await loadManifest()
+ images=new Map(visibleImages(manifest,location.hostname,native).map(entry=>[entry.id,entry]))
+ for(const entry of images.values())select.add(new Option(entry.label,entry.id,entry.default,entry.default))
+ el('release').href='https://github.com/ViezeVingertjes/ms509/releases/tag/v'+images.get(select.value).version
+ await prepare()
+}catch{status('Firmware list unavailable. Reload the page.')}

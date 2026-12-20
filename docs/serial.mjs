@@ -1,19 +1,4 @@
-export const files={
- '1.7.1':'Read-My-Car-MS509-M45PE16-v1.7.1.bin',
- '1.8.0':'Read-My-Car-MS509-M45PE16-v1.8.0.bin',
- rmc:'Read-My-Car-MS509-M45PE16-v1.9.0.bin',
- '1.7.0':'Read-My-Car-MS509-M45PE16-v1.7.0.bin',stock:'Autel-MS509-M45PE16-Stock.bin'}
-export const hashes={
- '1.7.1':'ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049',
- '1.8.0':'b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0',
- rmc:'2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9',
- '1.7.0':'6b4892e211421971874bd4cc65d663a81bb111f2bc94e70e7545212641c9a6ea',
- stock:'d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df'
-}
-export async function verify(bytes,id){
- const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
- if(bytes.length!==61056||digest!==hashes[id]) throw Error('Image verification failed. Reload the page.')
-}
+import {verify} from './manifest.mjs?rev=23'
 export function frame(bytes,i){
  const addr=i*64, body=bytes.slice(addr,addr+64)
  if(!Number.isInteger(i)||i<0||body.length!==64)throw Error('Invalid block')
@@ -30,8 +15,8 @@ export async function resetAdapter(device){
  finally{await device.close().catch(()=>{})}
 }
 
-export async function transfer(port,id,bytes,update,sleep=wait,now=()=>performance.now(),adapter=null,log=()=>{}){
- await verify(bytes,id)
+export async function transfer(port,image,bytes,update,sleep=wait,now=()=>performance.now(),adapter=null,log=()=>{}){
+ await verify(bytes,image)
  log('Image SHA-256 verified, '+bytes.length+' bytes')
  if(adapter){
   const serial=globalThis.navigator.serial
@@ -104,7 +89,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt){
          await sleep(80)
        }
        const reply=await receive(1,650)
-       if(!buf.length)return ({145:'1.1.1',146:'1.2.0',147:'1.3.0',148:'1.3.1',149:'1.4.0',150:'1.4.1',151:'1.5.0',152:'1.5.1',153:'1.6.0',154:'1.6.1',155:'1.6.2',156:'1.7.0',157:'1.7.1',158:'1.8.0',159:'1.9.0'})[reply[0]]
+       if(!buf.length)return reply[0]
        return
      }
      update(0,'Requesting PC mode')
@@ -321,13 +306,14 @@ export async function currentAdapter(selected,usb,log){
 }
 
 // Never issue an update handshake while checking a restart.
-export async function versionAfterRestart(port,log,sleep=wait,now=()=>performance.now()){
+export async function versionAfterRestart(port,log,manifest,sleep=wait,now=()=>performance.now()){
  for(const pause of [3500,1200,1200]){
   await sleep(pause)
   const ports=(await navigator.serial.getPorts()).filter(matches)
   if(ports.length!==1||ports[0]!==port)return
   const result=await session(port,null,()=>{},sleep,now,log,'version')
-  if(result)return result
+  const version=manifest.images.find(i=>i.build===result)?.version??manifest.legacyBuilds[result]
+  if(version)return version
   log('No recognized version on this check')
  }
 }

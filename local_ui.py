@@ -30,15 +30,15 @@ def create_server():
     lock = threading.Lock()
     state = dict(phase="ready", count=0)
     files = {"": "index.html", "app.mjs": "app.mjs", "serial.mjs": "serial.mjs"}
-    files.update({key:key for key in ["site.css","reports.html","reports.mjs","report-format.mjs"]})
-    files.update({name: name for name, _ in IMAGES.values()})
+    files.update({key:key for key in ["versions.json","manifest.mjs","site.css","reports.html","reports.mjs","report-format.mjs"]})
+    files.update({entry["file"]: entry["file"] for entry in IMAGES.values()})
 
     def progress(count):
         state["count"] = count
 
     def run(image):
         try:
-            blocks = prepare(image)
+            blocks = prepare(IMAGES[image])
             if identity() != device:
                 raise RuntimeError("USB connection changed. Restart the helper.")
             install(root, port, blocks, progress)
