@@ -101,6 +101,7 @@ def verify():
     run("firmware/test_build.py")
     write_images()
     run("firmware/test_versions.py")
+    run("firmware/test_lab.py")
     run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py")
     for entry in manifest.load()["images"]:
         if entry["version"] is not None:

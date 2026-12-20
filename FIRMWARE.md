@@ -209,3 +209,7 @@ The batch skips invalid field counts, invalid descriptor indices and counts outs
 2. With a simulator or parked vehicle, compare standard and custom ranges. Repeat with an interrupted discovery and check for missing readings. Exercise a legacy protocol and CAN independently.
 3. Save a small custom recording and a larger set. Confirm slot counts, first and last frame, correct units and the empty-slot case after a power cycle. Verify a set with more than 60 fields if available.
 4. Disconnect from the vehicle. Compare a single Print Data export with the corresponding slot in Export slots. Verify frame order, fields, empty slots and the CSV and PDF previews. Keep captures with vehicle identifiers private.
+
+## v2.0.0 development findings
+
+- The lab probe clears TI before the first UART write. A preset transmit flag could let the second result overwrite the first. The lab tests check this setup and exercise the real UART and LCD routines.
