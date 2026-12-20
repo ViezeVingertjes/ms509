@@ -264,3 +264,72 @@ yes:
 no:
     .ascii "ESC = no"
     .db 0
+.area TAGGED (ABS,CODE)
+; Select framing explicitly at both callers, including the first legacy
+; print after power-on. 03af remains only a menu cursor.
+.org 0xe944
+    lcall print_plain
+.org 0x3920
+    clr 0xaf
+    lcall set_tag
+    mov r7,a
+    mov r6,#0xe1
+    lcall 0xe297
+    mov r6,#0
+    mov r7,#91
+    lcall 0xebdb
+    mov r6,#1
+batch_slot:
+    ; The stock sender 0xee54 only touches SBUF and TI.
+    mov r7,#0x1d
+    lcall 0xee54
+    mov r7,#0x52
+    lcall 0xee54
+    mov a,r6
+    add a,#48
+    mov r7,a
+    lcall 0xee54
+    push 0x06
+    mov a,r6
+    mov r7,a
+    lcall 0x1e0a
+    lcall 0xedcb
+    pop 0x06
+    inc r6
+    cjne r6,#4,batch_slot
+    lcall clear_tag
+    setb 0xaf
+    ret
+
+.org 0x3992
+    mov dptr,#x_export_flag
+    movx a,@dptr
+    cjne a,#1,plain_tag
+.org 0x39a7
+    mov r6,a
+    mov r7,#0x1f
+    lcall 0xee54
+    swap a
+    lcall tag_nibble
+    mov a,r6
+    lcall tag_nibble
+plain_tag:
+    ljmp 0x70d3
+tag_nibble:
+    anl a,#15
+    add a,#65
+    mov r7,a
+    ljmp 0xee54
+print_plain:
+    lcall clear_tag
+    ljmp 0x1e0a
+set_tag:
+    mov a,#1
+    sjmp store_tag
+clear_tag:
+    clr a
+store_tag:
+    mov dptr,#x_export_flag
+    movx @dptr,a
+    clr a
+    ret

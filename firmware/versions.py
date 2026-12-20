@@ -40,7 +40,12 @@ def images():
                 packed = repack.mode06(app)
                 require(not packed.keys() & patch.keys(), "Mode 06 collision")
                 patch.update(packed)
-            require(not used.intersection(patch), "Overlapping revision patches")
+            overlap = used.intersection(patch)
+            if revision == "2.0.0":
+                # These three spans deliberately replace the v1.9 tag logic.
+                for lo, hi in EXPORT_REPLACEMENTS:
+                    overlap.difference_update(range(lo, hi))
+            require(not overlap, "Overlapping revision patches")
             allowed = REGIONS[revision]
             for address, value in patch.items():
                 require(
@@ -65,9 +70,11 @@ def images():
 
 
 # End-exclusive bounds. The former 20-glyph bitmap ends at 39d2.
+EXPORT_REPLACEMENTS = [(0x3920, 0x395B), (0x3992, 0x3999), (0x39A7, 0x39D1)]
 REGIONS = {
     "2.0.0": [
         *STUB_RANGES, *repack.REGIONS, repack.FREE,
+        *EXPORT_REPLACEMENTS, (0xE944, 0xE947),
         (0x298F, 0x2992), (0x2B12, 0x2B15), (0x2DF0, 0x2DF3), (0x2DFA, 0x2DFD),
         (0x2E10, 0x2E13), (0x2E22, 0x2E25), (0x2E2E, 0x2E31),
         (0x968, 0x96B), (0x2A79, 0x2A7C), (0x5128, 0x512B), (0xAC60, 0xAC63),
@@ -130,6 +137,7 @@ def verify():
     run("firmware/test_lab.py")
     run("firmware/test_home.py")
     run("firmware/test_playback.py")
+    run("firmware/test_export.py")
     run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py",
         "firmware/test_repack.py", "firmware/test_recovery.py")
     for entry in manifest.load()["images"]:
