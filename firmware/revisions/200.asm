@@ -157,3 +157,45 @@ playback_detail:
     ljmp 0x504d
 real_detail:
     ljmp 0x512b
+.area HOME (ABS,CODE)
+; Save the cached family before drawing Home or enabling reception.
+.org 0x2df0
+    lcall enter_home
+.org 0x2dfa
+    mov dptr,#x_home_state
+.org 0x298f
+    mov dptr,#x_home_state
+.org 0x2e10
+    mov dptr,#x_home_state
+.org 0x2b12
+    ljmp leave_home
+.org 0x2e22
+    ljmp mismatch
+.org 0x0cd0
+enter_home:
+    mov dptr,#0x017a
+    movx a,@dptr
+    mov r7,a
+    clr a
+    movx @dptr,a
+    mov dptr,#x_saved_family
+    mov a,r7
+    movx @dptr,a
+    ljmp 0xeb75
+leave_home:
+    lcall 0xdac9
+    mov dptr,#x_saved_family
+    movx a,@dptr
+    mov dptr,#0x017a
+    movx @dptr,a
+    ret
+mismatch:
+    ; A contains incoming byte XOR expected token byte.
+    cjne r6,#0x52,query
+    mov a,#1
+    movx @dptr,a
+    ret
+query:
+    lcall 0x2cdf
+    ljmp 0x2e25
+

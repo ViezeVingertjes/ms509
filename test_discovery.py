@@ -281,6 +281,7 @@ def home_input(rom, key=0x7F, packet=b""):
     script = """set mem sfr 0x81 125
 set mem iram 0x61 0
 set mem xram 0x276 0
+set mem xram 0x61b 0
 break 0xc90a
 break 0x970c
 """

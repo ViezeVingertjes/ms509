@@ -1,0 +1,83 @@
+"""Offline Home UART, prompt and checksum regression tests."""
+import re
+from test_versions import memory, patch, run, read, simulate
+from build import BODY, DOCS, ROOT, assemble_source, transform
+import manifest
+
+
+def candidate():
+    return transform((DOCS / manifest.image("2.0.0")["file"]).read_bytes()[:BODY])
+
+
+def session(rom, packet, keys=(), *, dirty=False, stop=0xc90a, steps=150000):
+    m = memory(rom)
+    # Substitute UART input, capture all transmissions and supply physical keys.
+    patch(m, 0xd2e0, "7f 7f 22")
+    m[m.index(b"\xe5\x99", 0x2e06, 0x2e40)+1] = 0x60
+    patch(m, 0xee54, "a8 61 a6 07 05 61 22")
+    patch(m, 0xebfa, "a8 62 e6 ff 05 62 22")
+    # Replace delays by a counter. The prompt must request 250 x 120 ms.
+    patch(m, 0xe2e7, "05 63 8f 64 8e 65 22")
+    script = """set mem sfr 0x81 125
+fill xram 0 0xfff 0
+fill iram 0 0x7c 0
+set mem iram 0x61 48 80
+break 0xc90a
+break 0x970c
+"""
+    if keys:
+        script += "set mem iram 0x50 " + " ".join(map(str, keys)) + "\n"
+    else:
+        patch(m, 0xebfa, "7f 7f 22")
+    for value in packet:
+        if dirty:
+            script += "set mem xram 0x276 255\n"
+        script += f"""set mem iram 0x60 {value}
+set mem sfr 0x98 0x51
+pc 0xc92a
+step {steps}
+"""
+    log = simulate(m, script + "di 0x30 0x37\ndi 0x61 0x65\ndx 0x276 0x29d\nstate")
+    stops = re.findall(r"Stop at 0x([0-9a-f]+)", log)
+    assert list(map(lambda x: int(x, 16), stops)) == [0xc90a]*(len(packet)-1)+[stop], log[-1300:]
+    tail = log.split("Stop at")[-1]
+    result = bytes.fromhex(re.search(r"^0x30 ((?:[\da-f]{2} ){8})", tail, re.M)[1])
+    end = int(re.search(r"^0x61 ([\da-f]{2}) ", tail, re.M)[1],16)
+    return result[:end-48], tail
+
+
+def test_home(rom):
+    assert session(rom,b"RMC-PC?")[0] == b"\xa0"
+    for token in (b"RRMC-PC\n", b"RMC-PXRMC-PC\n"):
+        assert session(rom, token, [127,111], dirty=True, stop=0x970c)[0] == b"\x7b"
+    for bad in (b"RMC-PC\r", b"RMC-PCX", b"RMC-PC?\n"):
+        assert 0x7a not in session(rom,bad)[0]
+
+
+
+
+def test_cached_family(rom):
+    m = memory(rom)
+    # Enter the real Home hook with a K-line session ready to transmit.
+    # Run an actual Timer 1 interrupt and trap any UART write.
+    patch(m, 0xfa00, "12 2d f0 00 00 00 00 00")
+    log = run(m, 0xfa03, 0xfa08, """set mem xram 0x17a 4
+set mem xram 0x177 60
+break sfr w 0x99
+pc 0xfa00
+break 0xfa03
+step 100000
+set mem sfr 0xa8 0x88
+set mem bits 0x8f 1""", "dx 0x17a 0x17a\ndx 0x61d 0x61d\nstate")
+    assert "0x017a 00 " in log and "0x061d 04 " in log
+    assert re.search(r"Time in isr = .*\([1-9]\d* clks\)",log)
+    # Press ENTER at Home. The menu stub transfers to the real cached probe.
+    patch(m, 0xd2e0, "7f 6f 22")
+    patch(m, 0xe043, "02 7b b4")
+    log = run(m, 0xc92a, 0x7bce, "set mem xram 0x61d 4\nset mem xram 0x48f 1", "dx 0x48e 0x48e")
+    assert "0x048e 04 " in log
+
+
+if __name__ == "__main__":
+    test_home(candidate())
+    test_cached_family(candidate())

@@ -68,6 +68,8 @@ def images():
 REGIONS = {
     "2.0.0": [
         *STUB_RANGES, *repack.REGIONS, repack.FREE,
+        (0x298F, 0x2992), (0x2B12, 0x2B15), (0x2DF0, 0x2DF3), (0x2DFA, 0x2DFD),
+        (0x2E10, 0x2E13), (0x2E22, 0x2E25),
         (0x968, 0x96B), (0x2A79, 0x2A7C), (0x5128, 0x512B), (0xAC60, 0xAC63),
     ],
     "1.7.1": [
@@ -126,6 +128,7 @@ def verify():
     write_images()
     run("firmware/test_versions.py")
     run("firmware/test_lab.py")
+    run("firmware/test_home.py")
     run("firmware/test_playback.py")
     run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py",
         "firmware/test_repack.py", "firmware/test_recovery.py")
