@@ -95,7 +95,9 @@ def boundary_errors(stock: bytes, app: bytes, patched: set[int],
 
 
 def reserved_errors(version: str, patched: set[int]) -> list[str]:
-    new = patched - recovery.GRANDFATHERED.get(version, set())
+    allowed = recovery.GRANDFATHERED.get(version, set())
+    # The inherited two-byte operand must stay intact as a pair.
+    new = patched - allowed if allowed <= patched else patched
     return [
         f"{version} modifies reserved {name} at {i:#06x}"
         for lo, hi, name in recovery.RESERVED

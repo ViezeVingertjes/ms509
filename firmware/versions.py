@@ -5,6 +5,7 @@ from hashlib import sha256
 import subprocess
 import sys
 import manifest
+from recovery import STUB_RANGES
 from checks import check_overlay
 
 from build import BODY, DOCS, NAME, ROOT, assemble_source, build, require, transform
@@ -55,6 +56,7 @@ def images():
 
 # End-exclusive bounds. The former 20-glyph bitmap ends at 39d2.
 REGIONS = {
+    "2.0.0": [*STUB_RANGES],
     "1.7.1": [
         (0x859, 0x85D),
         (0x2982, 0x2985),
@@ -102,7 +104,8 @@ def verify():
     write_images()
     run("firmware/test_versions.py")
     run("firmware/test_lab.py")
-    run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py")
+    run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py",
+        "firmware/test_repack.py", "firmware/test_recovery.py")
     for entry in manifest.load()["images"]:
         if entry["version"] is not None:
             run("test_discovery.py", entry["version"])
