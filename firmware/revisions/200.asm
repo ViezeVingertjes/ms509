@@ -251,6 +251,9 @@ decline:
     mov r7,#0x7c
     lcall 0xee54
     lcall 0xeb75
+release_key:
+    lcall 0xebfa
+    cjne r7,#0x7f,release_key
     clr 0x98
     mov r7,#0x7f
     ret

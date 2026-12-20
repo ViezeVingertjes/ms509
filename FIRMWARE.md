@@ -26,7 +26,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
 | [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
 | [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
-| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `ca8d2bfcb25992f9e09e2ba9acae610bc47ed454223c8de88c8b8e4d2c2ff42f` |
+| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `2d814ecf42567537928de78743b8949f5e88ffa06af6cd936b9288376b102b2f` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -304,3 +304,4 @@ These addresses are provisional until the owner probe confirms independent memor
 | `x_export_flag` | `0x061c` |
 | `x_saved_family` | `0x061d` |
 - Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
+- ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.

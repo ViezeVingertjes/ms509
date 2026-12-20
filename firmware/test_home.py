@@ -26,7 +26,7 @@ break 0xc90a
 break 0x970c
 """
     if keys:
-        script += "set mem iram 0x50 " + " ".join(map(str, keys)) + "\n"
+        script += "set mem iram 0x50 " + " ".join(map(str, [*keys,127])) + "\n"
     else:
         patch(m, 0xebfa, "7f 7f 22")
     for value in packet:
@@ -80,7 +80,7 @@ set mem bits 0x8f 1""", "dx 0x17a 0x17a\ndx 0x61d 0x61d\nstate")
 
 def test_prompt(rom):
     token = b"RMC-PC\n"
-    assert session(rom, token*2, [127,95,127,95])[0] == b"\x7a\x7c"*2
+    assert session(rom, token*2, [127,95,127,127,95])[0] == b"\x7a\x7c"*2
     assert session(rom, token, [111,95])[0] == b"\x7a\x7c"
     reply, tail = session(rom, token)
     assert reply == b"\x7a\x7c"
@@ -148,7 +148,38 @@ step 1500000
     assert clocks < 2000000*12
     print("Checksum reply including token:", clocks//12, "machine cycles")
 
+def test_held_escape(rom):
+    # A real key can remain down through the entire redraw. If it leaks
+    # through to the normal key handler, Home dispatches Setup at E244.
+    m = memory(rom)
+    patch(m, 0xee54, "8f 61 22")
+    log = simulate(m, """set mem sfr 0x81 125
+fill xram 0 0xfff 0
+fill iram 0 0x7c 0
+set mem xram 0xbf00 95
+set mem xram 0x5bb 127
+set mem xram 0x61b 6
+set mem sfr 0x98 0x51
+break 0xe244
+break 0xc90a
+break 0x970c
+set mem iram 0x7e 45 201
+set mem sfr 0x81 127
+pc 0x2e0f
+set mem sfr 0xe0 10
+step 160000
+di 0x61 0x61
+set mem xram 0xbf00 127
+step 10000
+ds 0x98 0x98""")
+    held, released = log.split("set mem xram 0xbf00 127")
+    assert "0x61 7c " in held and "Stop at 0x00c90a" not in held, held[-600:]
+    assert "Stop at 0x00c90a" in released and "0x98 50 " in released, released[-600:]
+    assert "Stop at 0x00e244" not in log and "Stop at 0x00970c" not in log
+
+
 if __name__ == "__main__":
+    test_held_escape(candidate())
     old = transform((DOCS / manifest.image("1.9.0")["file"]).read_bytes()[:BODY])
     assert session(old, b"RMC-PC#")[0] == b""
     test_checksum_reply(candidate())
