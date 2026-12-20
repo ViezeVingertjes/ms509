@@ -80,3 +80,13 @@ class RepositoryTests(unittest.TestCase):
                 self.assertEqual(fletcher16(app), entry['sum'])
             else:
                 self.assertIsNone(entry['sum'])
+
+    def test_optional_tool_unavailable(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0, str(ROOT / 'firmware'))
+        import build
+        with patch.object(build.subprocess, 'run', side_effect=PermissionError), \
+             patch('builtins.print') as output:
+            build.tool_versions()
+            output.assert_any_call("Warning: tested with sdcc 4.5.0", file=sys.stderr)

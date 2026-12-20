@@ -215,3 +215,4 @@ The batch skips invalid field counts, invalid descriptor indices and counts outs
 
 - The lab probe clears TI before the first UART write. A preset transmit flag could let the second result overwrite the first. The lab tests check this setup and exercise the real UART and LCD routines.
 - The updater also passes through the stock dialog routine after ESC and completion. The USB prompt calls its line renderer directly, leaving the full dialog path unchanged. Emulator tests compare that path with stock and capture all three rendered LCD lines.
+- Tool version reporting tolerates unavailable commands, including a directory named sdcc on PATH. The assembler, linker and emulator must still execute successfully.

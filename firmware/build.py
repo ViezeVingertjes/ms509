@@ -233,7 +233,7 @@ def tool_versions():
                 stderr=subprocess.STDOUT, text=True, timeout=5,
             )
             banner = next((line for line in result.stdout.splitlines() if line.strip()), "")
-        except FileNotFoundError:
+        except (OSError, subprocess.TimeoutExpired):
             banner = "unavailable"
         print(f"{tool}: {banner}", flush=True)
         version = expected[name]
