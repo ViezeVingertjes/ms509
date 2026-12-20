@@ -1,5 +1,7 @@
 """Offline MS509 image codec and fixed-address 8051 overlay builder."""
 
+from checks import check_overlay
+
 import hashlib
 import struct
 from pathlib import Path
@@ -156,9 +158,10 @@ def descriptors():
     return rows
 
 
-def build(stock):
+def build(stock, *, emitted=None):
     require(hashlib.sha256(stock).hexdigest() == STOCK, "Unknown stock image")
-    app = bytearray(transform(stock[:BODY]))
+    decoded = transform(stock[:BODY])
+    app = bytearray(decoded)
     organize(app)
     for pos in range(START, START + COUNT * 13, 13):
         pid = app[pos] & 127
@@ -195,6 +198,12 @@ def build(stock):
             used.add(addr)
             app[addr] = value
     require(len(app) == BODY, "Image size changed")
+    patched = used.difference(range(0x970C, 0x9908))
+    for lo, hi in [(START, 0xAAF), (0x2979, 0x2E91), (0x1015, 0x102B), (0x9BA8, 0x9BC9)]:
+        patched.update(range(lo, hi))
+    check_overlay(decoded, app, patched)
+    if emitted is not None:
+        emitted.update(patched)
     return transform(app, True) + stock[BODY:]
 
 

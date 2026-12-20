@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import manifest
+from checks import check_overlay
 
 from build import BODY, DOCS, NAME, ROOT, assemble_source, build, require, transform
 
@@ -12,7 +13,10 @@ OUT = ROOT / "out"
 
 
 def images():
-    base = build((DOCS / "Autel-MS509-M45PE16-Stock.bin").read_bytes())
+    stock = (DOCS / "Autel-MS509-M45PE16-Stock.bin").read_bytes()
+    base_patch = set()
+    base = build(stock, emitted=base_patch)
+    decoded = transform(stock[:BODY])
     require(sha256(base).hexdigest() == BASE_SHA, "Unexpected base")
     original = transform(base[:BODY])
     for i, version in enumerate(VERSIONS):
@@ -42,6 +46,7 @@ def images():
             app[0x970C:0x9908] == original[0x970C:0x9908] and len(app) == BODY,
             "reserved area",
         )
+        check_overlay(decoded, app, base_patch | used)
         yield version, transform(app, True) + base[BODY:]
 
 

@@ -1,0 +1,94 @@
+"""Static checks shared by the base and revision builders."""
+
+from disasm import LENGTH, instruction_starts, targets
+
+VECTORS = (0, 3, 0x0B, 0x13, 0x1B, 0x23)
+ALLOWED_TAILS = dict.fromkeys(
+    (0x299A, 0x2B94, 0x2DED, 0x7F9A),
+    "Preserve unused instruction tails for binary compatibility with v1.7.0.",
+)
+
+
+def starts(rom):
+    entries = set(VECTORS)
+    for i, op in enumerate(rom):
+        if op in (2, 0x12):
+            entries.update(targets(rom, i))
+    return instruction_starts(rom, entries)
+
+# These are data in stock, even where an accidental opcode stream crosses
+# them. Some are reused for code, reached through the new hooks.
+STOCK_DATA = (
+    (0x227, 0xAAF),     # original descriptors
+    (0x1015, 0x102B),   # menu labels
+    (0x110F, 0x111D),   # old print menu
+    (0x2979, 0x2E91),   # retired bitmap
+    (0x37F2, 0x39D2),   # 20 large glyphs
+    (0xEBA7, 0xEBBB),   # version strings
+)
+
+# Reviewed one-byte immediate edits. Require the exact opcode and value.
+IMMEDIATES = {
+    0x2FD2: (0x24, 0x8F),  # relocated table, low and high
+    0x2FD8: (0x34, 0x0A),
+    0x328B: (0x54, 0x70),  # descriptor mask
+    0x33C6: (0x94, 4),     # code count
+    0xE1C2: (0x7D, 4),     # caption length
+    0xE473: (0x94, 31),    # contrast
+    0xE47A: (0x74, 31),
+}
+
+
+def runs(addresses):
+    for lo in sorted(addresses):
+        if lo - 1 not in addresses:
+            hi = lo + 1
+            while hi in addresses:
+                hi += 1
+            yield lo, hi
+
+
+def boundary_errors(stock: bytes, app: bytes, patched: set[int],
+                    allowed_tails: dict[int, str]) -> list[str]:
+    """Use complete emitted spans, including operands equal to stock."""
+    errors = []
+    # The computed menu dispatch is a table of consecutive LJMPs.
+    entries = set(VECTORS) | set(range(0x9BA8, 0x9BC9, 3))
+    original = starts(stock) | entries
+    ends = []
+    for lo, hi in runs(patched):
+        if any(a <= lo and hi <= b for a, b in STOCK_DATA):
+            continue
+        if hi == lo + 1 and lo in IMMEDIATES and (app[lo-1], app[lo]) == IMMEDIATES[lo]:
+            continue
+        if lo in allowed_tails:
+            continue
+        if lo not in original:
+            errors.append(f"{lo:#06x} is not a stock instruction start")
+            continue
+        entries.add(lo)
+        ends.append(hi)
+
+    # Raw long-call patterns also occur in strings and bitmaps. Use actual
+    # paths from the vectors, dispatch and hooks for fall-through/conflicts.
+    live = instruction_starts(app, entries)
+    for hi in ends:
+        if hi in live and hi not in original and hi not in allowed_tails:
+            errors.append(f"execution resumes inside a stock instruction at {hi:#06x}")
+    operands = {i + n for i in live for n in range(1, LENGTH[app[i]])}
+    decoded = starts(app) | live
+    for i in sorted(decoded - operands):
+        # Coefficients, bit masks and the replacement glyph alphabet.
+        if i not in live and (0x1C0 <= i < 0x227 or 0x2971 <= i < 0x2979
+                              or 0x37F2 <= i < 0x3806):
+            continue
+        for dest in targets(app, i):
+            if dest in patched and (dest not in decoded or dest in operands):
+                errors.append(f"{i:#06x} targets a non-instruction at {dest:#06x}")
+    return errors
+
+
+def check_overlay(stock, app, patched):
+    errors = boundary_errors(stock, app, patched, ALLOWED_TAILS)
+    if errors:
+        raise ValueError("\n".join(errors))
