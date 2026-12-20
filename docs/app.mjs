@@ -1,7 +1,7 @@
 if (window.top !== window.self) { document.body.textContent = 'Open this page directly.'; throw Error('framed') }
-import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=23'
-import {transfer,portFilter,matches,verifyRestart} from './serial.mjs?rev=23'
-import {platformOf,adviceFor,shortHash,runningText,installResult,helperDeadline,stalled} from './ui-state.mjs?rev=23'
+import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=24'
+import {transfer,portFilter,matches,verifyRestart} from './serial.mjs?rev=24'
+import {platformOf,adviceFor,runningText,installResult,helperDeadline,stalled} from './ui-state.mjs?rev=24'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
 let manifest,images,image,busy=false,adapter=null
@@ -29,7 +29,7 @@ el('download').onclick=()=>{
 }
 const platform=platformOf(navigator.userAgent)
 const supported=native||platform!=='Android'&&navigator.serial
-log('Flasher 15 / '+platform+' / '+(native?'Linux helper':navigator.serial?'Web Serial':'No Web Serial'))
+log('Flasher / '+platform+' / '+(native?'Linux helper':navigator.serial?'Web Serial':'No Web Serial'))
 async function choose(){
  // Linux needs a fresh FTDI connection before the program handshake.
  adapter=null
@@ -46,9 +46,8 @@ async function choose(){
  return navigator.serial.requestPort({filters:[portFilter]})
 }
 if(native){
- el('intro').textContent='Linux desktop connection. Keep the helper terminal open during the update.'
- el('portStep').textContent='Close other serial apps and disconnect all other FTDI adapters. The Linux helper uses the single connected adapter.'
- el('warning').textContent='Starting the update can erase the scanner. Confirm the model before installing and keep USB connected until restart.'
+ el('intro').textContent='Keep the Linux helper terminal open until restart.'
+ el('portStep').textContent='Let the helper select the scanner'
 }
 function identify(reply){
  const message=runningText(reply?.build,manifest)
@@ -68,7 +67,7 @@ function identify(reply){
    el('manual').hidden=true
    el('status').classList.remove('error')
    chip.onchange=proceed.onclick=el('cancel').onclick=null
-   if(ok)status('Keep USB connected and this tab open.')
+   if(ok)status('Keep USB connected and this tab visible.')
    resolve(ok)
   }
   chip.onchange=()=>proceed.disabled=!chip.checked
@@ -140,7 +139,7 @@ async function prepare(){
  const id=select.value
  check.checked=false
  image=null
- el('digest').hidden=el('meter').hidden=true
+ el('retryCheck').hidden=el('digest').hidden=el('meter').hidden=true
  enable()
  button.textContent=id==='stock'?'Restore original firmware':'Install '+select.selectedOptions[0].textContent
  const entry=images.get(id)
@@ -152,16 +151,20 @@ async function prepare(){
   await verify(bytes,entry)
   if(select.value!==id)return
   image=bytes
-  el('hash').textContent=shortHash(entry.sha256)
+  el('digest').open=false
+  el('hash').textContent=entry.sha256
+  const release=el('release')
+  release.hidden=!entry.release
+  if(entry.release)release.href='https://github.com/ViezeVingertjes/ms509/releases/tag/'+entry.release
   el('hash').title=entry.sha256
   const copy=el('copy')
-  copy.textContent='Copy SHA-256'
+  copy.textContent='Copy hash'
   copy.onclick=async()=>{
    try{
     await navigator.clipboard.writeText(entry.sha256)
     if(image===bytes)copy.textContent='Copied'
    }catch{
-    if(image===bytes)el('hash').textContent=entry.sha256
+    if(image===bytes)copy.textContent='Select the hash below to copy it'
    }
   }
   el('digest').hidden=false
@@ -180,13 +183,14 @@ window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnV
 button.onclick=async()=>{
  if(busy||button.disabled||!check.checked)return
  busy=true
+ el('retryCheck').hidden=true
  button.disabled=select.disabled=check.disabled=true
  let reported={},lock,selected=false,started,stopped=false,programming=false
  try{
   log('Install selected: '+images.get(select.value).file)
   const port=native?null:await choose()
   if(!native&&!port){
-   status('USB adapter selected. Click the same button again to choose the serial port.')
+   status('Click Install again to choose the serial port.')
    return
   }
   log(native?'Using Linux helper':'Serial port selected')
@@ -198,7 +202,7 @@ button.onclick=async()=>{
   progress.removeAttribute('value')
   el('phase').textContent='Connecting to scanner'
   for(const field of ['fraction','estimate','count'])el(field).textContent=''
-  status('Keep USB connected and this tab open.')
+  status('Keep USB connected and this tab visible.')
   window.scrollTo(0,0)
   const update=(n,phase)=>{
    if(!n){
@@ -228,6 +232,11 @@ button.onclick=async()=>{
    }
   }
   const message=installResult(reported,manifest,entry)
+  if(entry.checksum&&reported.verified!==true){
+   el('verifyCommand').textContent='python3 flash_linux.py --verify-installed '+entry.version
+   el('retryCheck').open=false
+   el('retryCheck').hidden=false
+  }
   log(message)
   el('phase').textContent='Transfer complete'
   status(message)
@@ -266,6 +275,5 @@ try{
  manifest=await loadManifest()
  images=new Map(visibleImages(manifest,location.hostname,native).map(entry=>[entry.id,entry]))
  for(const entry of images.values())select.add(new Option(entry.label,entry.id,entry.default,entry.default))
- el('release').href='https://github.com/ViezeVingertjes/ms509/releases/tag/v'+images.get(select.value).version
  await prepare()
 }catch{status('Firmware list unavailable. Reload the page.')}

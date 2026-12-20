@@ -36,3 +36,16 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(page.inline, [])
                 self.assertTrue((DOCS / f'{script}.mjs').read_text().startswith(GUARD))
         self.assertEqual(local_ui.CSP, POLICY + "; frame-ancestors 'none'")
+
+    def test_scannable_setup(self):
+        import re
+        flasher = (DOCS / 'index.html').read_text()
+        reports = (DOCS / 'reports.html').read_text()
+        self.assertIn('<details id="digest" hidden>', flasher)
+        summary = flasher.split('<details id="digest" hidden>')[1].split('</summary>')[0]
+        self.assertIn('File verified', summary)
+        self.assertNotIn('SHA-256', summary)
+        self.assertIn('<details id="recording"', reports)
+        for text in (flasher, reports):
+            for item in re.findall(r'<li\b[^>]*>(.*?)</li>', text, re.S):
+                self.assertLessEqual(len(re.sub('<[^>]+>', ' ', item).split()), 18, item)

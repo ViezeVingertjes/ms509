@@ -29,18 +29,18 @@ function versionOf(build,manifest){
 }
 
 export function runningText(build,manifest){
- if(build==null)return 'No reply. This can be stock firmware, v1.0/v1.1, a scanner already in PC mode, or not an MS509. Confirm the U12 chip before continuing.'
+ if(build==null)return 'No reply. Older firmware and scanners already in PC mode may stay silent. Confirm the U12 chip before continuing.'
  const version=versionOf(build,manifest)
  return version?'Read My Car v'+version+' running':'Scanner replied with an unknown build.'
 }
 
 export function installResult({verified,build,version},manifest,image){
- if(verified===false)throw Error('Firmware mismatch. The installed build or checksum does not match the selected image.')
+ if(verified===false)throw Error('Firmware mismatch. Reinstall or restore the original firmware.')
  version??=versionOf(build,manifest)
  if(verified&&version)return 'Verified: v'+version+' installed'
  if(image?.checksum){
   const reported=version?'Read My Car v'+version+' is running. ':''
-  return reported+'Checksum unavailable. Leave the scanner at Home and check again.'
+  return reported+'Checksum unavailable. Keep the scanner at Home.'
  }
  if(version)return 'Read My Car v'+version+' is running. You can disconnect USB.'
  return 'All 954 blocks acknowledged. Wait for the scanner to restart and check its menu.'

@@ -1,5 +1,5 @@
 {
-  "rev": 23,
+  "rev": 24,
   "images": [
     {
       "id": "2.0.0",
@@ -15,7 +15,7 @@
       "sum": 62883,
       "status": "test",
       "default": false,
-      "details": "Recovery, verified installs and on-scanner confirmation."
+      "details": "Adds scanner confirmation, early recovery and checksum verification."
     },
     {
       "id": "1.9.0",
@@ -31,7 +31,8 @@
       "sum": null,
       "status": "stable",
       "default": true,
-      "details": "Export all three recording slots over USB. Includes the playback shortcut, slot counts and diagnostic fixes."
+      "details": "Export all three recording slots in one go.",
+      "release": "v1.9.0"
     },
     {
       "id": "1.8.0",
@@ -47,7 +48,7 @@
       "sum": null,
       "status": "stable",
       "default": false,
-      "details": "Open Playback Data from the main menu and see the frame count for each slot. Includes the v1.7.1 fixes."
+      "details": "Open Playback Data from the main menu and see each slot\u2019s frame count."
     },
     {
       "id": "1.7.1",
@@ -63,7 +64,7 @@
       "sum": null,
       "status": "stable",
       "default": false,
-      "details": "Improves sensor calibration, reply validation and duplicate CAN handling."
+      "details": "Improves sensor calibration and CAN reply handling."
     },
     {
       "id": "1.7.0",
@@ -79,7 +80,8 @@
       "sum": null,
       "status": "stable",
       "default": false,
-      "details": "Standalone diagnostics with CAN-first detection and clearer sensor labels."
+      "details": "Checks CAN first and simplifies sensor labels.",
+      "release": "v1.7.0"
     },
     {
       "id": "stock",
@@ -95,7 +97,7 @@
       "sum": null,
       "status": "stable",
       "default": false,
-      "details": "Restore the original M45PE16 application. External libraries and saved data are not restored."
+      "details": "Restores the original application. Saved data and libraries stay unchanged."
     }
   ],
   "legacyBuilds": {

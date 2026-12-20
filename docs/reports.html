@@ -3,23 +3,38 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Autel MaxiScan MS509 USB reports | Read My Car</title>
 <meta name="description" content="Receive recorded data and diagnostic reports on the Autel MaxiScan MS509 M45PE16 over USB. No MaxiLink required.">
-<link rel="stylesheet" href="site.css?v=3">
+<link rel="stylesheet" href="site.css?rev=24">
 <header><span><svg width="48" height="32" viewBox="0 0 48 32" aria-hidden="true"><path d="M1 17H14L20 5L26 27L32 14H47" fill="none" stroke="#06856d" stroke-width="4"/></svg>Read My Car</span><nav aria-label="Scanner tools"><a href="./">USB flasher</a><a aria-current="page">Reports</a></nav><a class="guide" href="https://github.com/ViezeVingertjes/ms509">Project guide <span aria-hidden="true">↗</span></a></header>
 <main><small>AUTEL MAXISCAN MS509 / USB REPORTS</small>
 <h1>Read a report</h1>
-<p>Transfer a saved report over USB or open a raw capture from this computer.</p>
-<button id="open">Open saved report (.bin)</button><input id="file" type="file" accept=".bin" hidden>
+<p>Receive a recording over USB or open a saved file.</p>
+<button id="open">Open a .bin file</button><input id="file" type="file" accept=".bin" hidden>
 <section id="setup">
-<div class="row"><strong>Transfer a recording</strong><span role="status" id="status">Disconnected</span></div>
-<ol>
-<li><b>Record in the car</b><br>Connect to OBD-II. From Home, press <b>ENTER</b> and choose <b>Diagnostics → Live Data → Record Data</b>. Choose a data set, trigger and memory slot. Follow the prompts to record.</li>
-<li><b>Finish recording</b><br>At <b>“Recording done! Playback data?”</b> choose <b>No</b>. Disconnect the scanner from the car.</li>
-<li><b>Connect to your computer</b><br>Plug in USB and stay on Home. Close other serial apps. In desktop Chrome or Edge, click <b>Connect</b> below and select the scanner’s FTDI port.</li>
-<li><b>Send the recording</b><br>On the scanner, press <b>ENTER</b> and choose <b>Print Data → Live Data</b>. Select the same memory slot and press <b>ENTER</b>. On v1.9.0, use <b>Main Menu → Export slots</b> to send all three slots in one pass.</li>
+<div class="row"><strong>USB transfer</strong><span role="status" id="status">Disconnected</span></div>
+<div class="before-connect">
+<ol class="steps">
+<li><b>Disconnect from the car</b><span>Close other serial apps.</span></li>
+<li><b>Plug in USB</b><span>Leave the scanner on Home.</span></li>
+<li><b>Connect below</b><span>Choose the scanner’s FTDI port in desktop Chrome or Edge.</span></li>
 </ol>
-<aside><b>Experimental receiver.</b> This page only reads data. Check the preview before exporting.</aside>
+<details id="recording" class="help"><summary>Need to record data first?</summary>
+<ol>
+<li>Connect to the car’s OBD-II port.</li>
+<li>Press <b>ENTER</b> and choose <b>Diagnostics → Live Data → Record Data</b>.</li>
+<li>Choose a data set, trigger and slot. Follow the prompts.</li>
+<li>When asked to play back the recording, choose <b>No</b>.</li>
+</ol></details>
+</div>
 <button id="connect">Connect</button>
-<p id="hint" hidden>From Home, press <b>ENTER</b> on the scanner. Choose <b>Print Data → Live Data</b>, select the saved slot and press <b>ENTER</b>. For all three slots on v1.9.0, choose <b>Export slots</b> from the main menu.</p>
+<div id="hint" hidden>
+<h2>Send a recording</h2>
+<p>Press <b>ENTER</b> on the scanner to open the main menu.</p>
+<dl class="routes">
+<dt>One slot</dt><dd><b>Print Data → Live Data</b><span>Select the slot and press ENTER.</span></dd>
+<dt>All slots</dt><dd><b>Export slots</b><span>Available from v1.9.0.</span></dd>
+</dl>
+</div>
+<p class="receiver-note">Read-only connection. Reports stay on this computer.</p>
 <noscript>Enable JavaScript to receive reports.</noscript>
 </section>
 <section id="results" hidden>
@@ -28,7 +43,7 @@
 
 <div class="row" id="exports"><button id="save">Save text</button><button id="csv">Save CSV</button><button id="print">Print / PDF</button><button id="raw">Raw bytes</button><button id="clear">Clear</button></div>
 <div id="report"></div>
-<p id="privacy">Save before leaving this page. Reports can include your VIN.</p>
+<p id="privacy">Check the preview before saving. Reports may contain your VIN.</p>
 </section></main>
 <footer><span>Independent community project</span><a href="https://github.com/ViezeVingertjes/ms509/blob/main/FIRMWARE.md">Hardware and firmware guide</a></footer>
-<script type="module" src="reports.mjs?rev=23"></script></html>
+<script type="module" src="reports.mjs?rev=24"></script></html>

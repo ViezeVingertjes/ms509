@@ -1,6 +1,6 @@
 if (window.top !== window.self) { document.body.textContent = 'Open this page directly.'; throw Error('framed') }
-import {parse,csv} from './report-format.mjs?rev=23'
-import {downloadName,rowsToAppend,singleSlot,unchangedRows} from './report-view.mjs?rev=23'
+import {parse,csv} from './report-format.mjs?rev=24'
+import {downloadName,rowsToAppend,singleSlot,unchangedRows} from './report-view.mjs?rev=24'
 const el=id=>document.getElementById(id)
 const buffer=new Uint8Array(1048576)
 let reader, bytes=buffer.subarray(0,0), data=parse(bytes), index=0, pending

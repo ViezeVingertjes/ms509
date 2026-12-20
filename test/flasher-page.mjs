@@ -22,11 +22,11 @@ class Element{
  scrollIntoView(){}
  removeAttribute(){}
 }
-for(const mode of ['confirm','decline','mismatch','cancel']){
+for(const mode of ['confirm','decline','mismatch','cancel','fallback']){
  const e=Object.fromEntries([...html.matchAll(/id="(.*?)"/g)].map(([,id])=>[id,new Element()]))
  globalThis.document={body:new Element(),documentElement:{dataset:{native:'linux'}},getElementById:id=>e[id],addEventListener(){},createElement:()=>new Element()}
  const sent=[]
- let states=[{phase:'identify',needsConfirmation:true,count:0},{phase:'transfer',programming:true,count:1},{phase:'done',count:954,build:current.build,verified:mode!=='mismatch'}]
+ let states=[{phase:'identify',needsConfirmation:true,count:0},{phase:'transfer',programming:true,count:1},{phase:'done',count:954,build:current.build,verified:mode==='fallback'?null:mode!=='mismatch'}]
  if(mode==='decline')states=[{phase:'prompt',build:current.build,count:0},{phase:'failed',declined:true,count:0,message:'Declined on the scanner. Nothing was erased.'}]
  globalThis.fetch=async(path,options)=>{
   if(options.method==='POST'){sent.push(path);return new Response(null,{status:202})}
@@ -36,7 +36,26 @@ for(const mode of ['confirm','decline','mismatch','cancel']){
  }
  await import(process.cwd()+'/docs/app.mjs?mode='+mode)
  assert.ok(e.image.children.find(x=>x.value==='local-test'))
- assert.equal(e.hash.title,current.sha256)
+ assert.equal(e.hash.textContent,current.sha256)
+ assert.equal(e.digest.open,false)
+ assert.equal(e.release.hidden,true)
+ let copied
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copied=value}}})
+ await e.copy.onclick()
+ assert.equal(copied,current.sha256)
+ assert.equal(e.copy.textContent,'Copied')
+ const published=manifest.images.find(i=>i.id==='1.9.0')
+ for(const entry of [published,current]){
+  e.image.selectedOptions=[e.image.children.find(option=>option.value===entry.id)]
+  e.image.value=entry.id
+  e.digest.open=true
+  await e.image.onchange()
+  assert.equal(e.digest.open,false)
+  assert.equal(e.hash.textContent,entry.sha256)
+  assert.equal(e.release.hidden,!entry.release)
+  if(entry.release)assert.ok(e.release.href.endsWith('/tag/v1.9.0'))
+  assert.equal(e.copy.textContent,'Copy hash')
+ }
  e.confirm.checked=true
  e.confirm.onchange()
  const run=e.flash.onclick()
@@ -55,6 +74,11 @@ for(const mode of ['confirm','decline','mismatch','cancel']){
  await run
  if(mode==='confirm')assert.match(e.status.textContent,/Verified:/)
  if(mode==='decline')assert.match(e.phase.textContent,/Declined/)
+ if(mode==='fallback'){
+  assert.equal(e.retryCheck.hidden,false)
+  assert.equal(e.verifyCommand.textContent,'python3 flash_linux.py --verify-installed 2.0.0')
+  assert.match(e.status.textContent,/Checksum unavailable/)
+ }
  if(mode==='mismatch')assert.equal(e.steps.children.length,5)
  assert.deepEqual(sent,['decline','cancel'].includes(mode)?[current.id]:[current.id,'confirm'])
  console.log(mode,e.status.textContent)
