@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {downloadName,rowsToAppend,singleSlot,unchangedRows} from './docs/report-view.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -84,3 +85,5 @@ const partial=parse(Buffer.from('\b\b1Live\b\b2RPM  810\b\b2RPM  92'))
 const full=parse(Buffer.from('\b\b1Live\b\b2RPM  810\b\b2RPM  920'))
 assert.equal(unchangedRows(partial.rows,full.rows,2),1)
 assert.equal(unchangedRows(full.rows,[],2),0)
+
+execFileSync(process.execPath,['test/reports-page.mjs'],{stdio:'inherit'})

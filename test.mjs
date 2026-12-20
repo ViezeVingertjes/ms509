@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import './test_ui.mjs'
 import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -444,3 +445,5 @@ for(const image of manifest.images){
  assert.ok(reference.includes(image.sha256))
 }
 console.log('Installer versions, release links and published hashes agree')
+
+execFileSync(process.execPath,['test/flasher-page.mjs'],{stdio:'inherit'})

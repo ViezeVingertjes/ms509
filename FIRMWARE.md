@@ -307,3 +307,4 @@ These addresses are provisional until the owner probe confirms independent memor
 - ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.
 - Both installers ignore a stray 7B before 7A when the running build requires confirmation. Installing from v1.9.0 still accepts the original direct reply.
 - The emulator measured about 240 ms for a delay argument of 120 at the assumed 12 MHz in 12T mode. The prompt uses 60 instead. The regression test measures the stock routine and multiplies by the observed poll count. The owner must time the actual scanner before release.
+- Reports now retain imported bytes when a subsequent serial capture appends to them. Offline page tests exercise the 2,000-row cap, full CSV and raw downloads, helper confirmation, cancellation and mismatch recovery.

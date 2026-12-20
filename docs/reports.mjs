@@ -98,7 +98,8 @@ el('file').onchange=async()=>{
  if(reader||bytes.length)return
  if(!input.some((v,i)=>v===8&&input[i+1]===8&&[49,50,51].includes(input[i+2])))
    return alert('No MS509 report markers found.')
- bytes=input
+ buffer.set(input)
+ bytes=buffer.subarray(0,input.length)
  render()
 }
 function download(ext,content,type){
