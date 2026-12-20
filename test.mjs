@@ -148,7 +148,7 @@ for(const scenario of cases){
  check()
 }
 console.log('Shared protocol cases passed')
-for(const [response,error] of [['7a7c',/Declined on the scanner/],['7a',/No answer/],['00a07a7a',/No answer/],['',/No answer/],[null,/Confirm/],['7a7b',/No reply from scanner/]]){
+for(const [response,error] of [['7b',/No answer/],['7a7c',/Declined on the scanner/],['7a',/No answer/],['00a07a7a',/No answer/],['',/No answer/],[null,/Confirm/],['7a7b',/No reply from scanner/]]){
  const steps=[{host:'00524d432d50433f',device:response===null?'':'a0',delay_ms:0}]
  if(response!==null)steps.push({host:'00524d432d50430a',device:response,delay_ms:0})
  const {port,sleep,now,log,writes,check}=fixture({phase:'flow',steps,log:[]})

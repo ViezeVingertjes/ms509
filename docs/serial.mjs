@@ -142,14 +142,14 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
        }
        return null
      }
-     async function requestEntry(){
+     async function requestEntry(requirePrompt){
        update(0,'Requesting PC mode')
        await command(10)
        let prompted=false,end=now()+35000
        while(now()<end){
          const [byte]=await receive(1,end-now())
          if(byte===undefined||now()>end)break
-         if(byte===0x7b){
+         if(byte===0x7b&&(!requirePrompt||prompted)){
            log('Automatic PC mode confirmed')
            await sleep(750)
            if(buf.length)throw Error('Unexpected input before update. No update started.')
@@ -171,7 +171,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
        if(reply.length!==4||reply[0]!==reply[3])throw Error('Invalid checksum reply.')
        return {build:reply[0],sum:reply[1]*256+reply[2]}
      }
-     if(mode==='request')return await requestEntry()
+     if(mode==='request')return await requestEntry(hooks.requirePrompt)
      const identity=await identifyHome()
      if(mode==='identify')return identity
      if(hooks.retryBuild!==undefined&&identity?.build!==hooks.retryBuild)
@@ -179,7 +179,8 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
      const accepted=await hooks.onIdentify?.(identity)
      if(!identity&&accepted!==true)throw Error('Confirm the U12 chip before continuing.')
      if(buf.length)throw Error('Unexpected input before update. No update started.')
-     if(identity&&await requestEntry()==='declined'){
+     const running=hooks.manifest?.images.find(i=>i.build===identity?.build)
+     if(identity&&await requestEntry(running?.confirm)==='declined'){
        const error=Error('Declined on the scanner. Nothing was erased.')
        error.declined=true
        throw error
@@ -390,7 +391,7 @@ export function identify(port,log,sleep=wait,now=()=>performance.now(),manifest)
 }
 
 export function enterPcMode(port,image,log,sleep=wait,now=()=>performance.now(),onPrompt){
- return session(port,null,()=>{},sleep,now,log,'request',undefined,{onPrompt})
+ return session(port,null,()=>{},sleep,now,log,'request',undefined,{onPrompt,requirePrompt:image.confirm})
 }
 
 async function samePort(port){

@@ -305,3 +305,4 @@ These addresses are provisional until the owner probe confirms independent memor
 | `x_saved_family` | `0x061d` |
 - Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
 - ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.
+- Both installers ignore a stray 7B before 7A when the running build requires confirmation. Installing from v1.9.0 still accepts the original direct reply.

@@ -203,6 +203,19 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(reset.called, answer == "YES")
                 self.assertEqual(transfer.called, answer == "YES")
 
+    def test_v2_requires_prompt_before_acceptance(self):
+        port = FakeSerial([
+            dict(host="00524d432d50433f", device="a0", delay_ms=0),
+            dict(host="00524d432d50430a", device="7b", delay_ms=0)])
+        with patch.object(flash, "time", port), \
+             patch.object(flash, "open_link", return_value=nullcontext(port)), \
+             patch.object(flash, "reset_adapter") as reset, \
+             patch.object(flash, "transfer") as transfer:
+            with self.assertRaisesRegex(RuntimeError, "No answer"):
+                flash.install("fake", "fake", [], flash.IMAGES["stock"], check=lambda: None)
+            reset.assert_not_called()
+            transfer.assert_not_called()
+
     def test_declined_before_reset(self):
         port = FakeSerial([
             dict(host="00524d432d50433f", device="a0", delay_ms=0),

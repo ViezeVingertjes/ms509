@@ -89,7 +89,7 @@ def identify(link, *, strict=False) -> int | None:
     return None
 
 
-def enter_pc_mode(link, on_prompt: Callable[[], None]) -> str:
+def enter_pc_mode(link, on_prompt: Callable[[], None], *, require_prompt=False) -> str:
     command(link, b"\n")
     prompted = False
     deadline = time.monotonic() + 35
@@ -98,7 +98,7 @@ def enter_pc_mode(link, on_prompt: Callable[[], None]) -> str:
         reply = link.read(1)
         if not reply or time.monotonic() > deadline:
             break
-        if reply == b"\x7b":
+        if reply == b"\x7b" and (prompted or not require_prompt):
             time.sleep(.75)
             require(not link.in_waiting, "Unexpected input before update. Nothing was erased.")
             return "entered"
@@ -302,7 +302,8 @@ def install(root, port, blocks, image, progress=lambda count: None, *,
                 print(f"Read My Car v{VERSIONS[build]} running", flush=True)
             else:
                 print("Scanner replied with an unknown build.", flush=True)
-            if enter_pc_mode(link, prompt) == "declined":
+            require_prompt = any(i["build"] == build and i["confirm"] for i in IMAGES.values())
+            if enter_pc_mode(link, prompt, require_prompt=require_prompt) == "declined":
                 raise Declined("Declined on the scanner. Nothing was erased.")
     status(phase="transfer")
     check()
