@@ -109,3 +109,9 @@ class RepositoryTests(unittest.TestCase):
         self.assertCountEqual(
             re.findall(r'^\| (\d+\.\d+\.\d+) \|', readme, re.M),
             [entry['version'] for entry in manifest.load()['images'] if entry['version']])
+
+    def test_binary_bytes_preserved(self):
+        for path in ('test/fixtures/export-populated.bin', 'docs/Autel-MS509-M45PE16-Stock.bin'):
+            result = subprocess.check_output(['git', 'check-attr', 'text', '--', path],
+                                             cwd=ROOT, text=True)
+            self.assertTrue(result.strip().endswith(': unset'), result)

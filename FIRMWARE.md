@@ -303,3 +303,4 @@ These addresses are provisional until the owner probe confirms independent memor
 | `x_home_state` | `0x061b` |
 | `x_export_flag` | `0x061c` |
 | `x_saved_family` | `0x061d` |
+- Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
