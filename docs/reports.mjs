@@ -1,5 +1,6 @@
 if (window.top !== window.self) { document.body.textContent = 'Open this page directly.'; throw Error('framed') }
 import {parse,csv} from './report-format.mjs?rev=23'
+import {downloadName,rowsToAppend,singleSlot,unchangedRows} from './report-view.mjs?rev=23'
 const el=id=>document.getElementById(id)
 const buffer=new Uint8Array(1048576)
 let reader, bytes=buffer.subarray(0,0), data=parse(bytes), index=0, pending
@@ -9,22 +10,31 @@ function append(parent,tag,text){
  parent.append(node)
  return node
 }
-function tables(data){
+const visible=[]
+let note,partial
+function tables(previous,data){
  const root=el('report')
- root.replaceChildren()
- let report,section,table,tests
- for(const row of data.rows){
+ const keep=unchangedRows(previous.rows,data.rows,visible.length)
+ // Remove only the changed suffix and any headings it leaves empty.
+ while(visible.length>keep){
+   const {tr,block,heading}=visible.pop()
+   tr.remove()
+   if(visible.at(-1)?.block!==block)block.remove()
+   if(visible.at(-1)?.heading!==heading)heading.remove()
+ }
+ note?.remove()
+ partial?.remove()
+ const {append:added,truncated}=rowsToAppend(keep,data.rows)
+ for(const row of added){
    const test=!!row.status
-   if(report!==row.report){
-     report=row.report
-     section=null
-     const partial=!data.complete&&report===data.count
-     append(root,'h2','MS509 · '+(row.slot?'Slot '+row.slot:'Report '+report)+(partial?' (partial)':''))
+   const last=visible.at(-1)
+   let {heading,block,table}=last||{}
+   if(last?.row.report!==row.report){
+     heading=append(root,'h2','MS509 · '+(row.slot?'Slot '+row.slot:'Report '+row.report))
    }
-   if(section!==row.section||test!==tests){
-     tests=test
-     section=row.section
-     const block=append(root,'article')
+   if(heading!==last?.heading||row.section!==last.row.section||test!==!!last.row.status){
+     const section=row.section
+     block=append(root,'article')
      append(block,'h3',test?section+' · Results':section||'Scanner data')
      const wrap=append(block,'div')
      table=append(wrap,'table')
@@ -35,6 +45,7 @@ function tables(data){
      table=append(table,'tbody')
    }
    const tr=append(table,'tr')
+   visible.push({tr,block,heading,table,row})
    if(test){
      for(const key of ['group','name','value','unit','min','max','status'])append(tr,'td',row[key])
    }else{
@@ -42,31 +53,39 @@ function tables(data){
      append(tr,'td',[row.value,row.unit].filter(Boolean).join(' '))
    }
  }
- if(!data.rows.length)append(root,'pre',data.text)
+ const last=visible.at(-1)
+ if(!data.complete&&last?.row.report===data.count)partial=append(last.heading,'span',' (partial)')
+ if(truncated)note=append(root,'p','Showing the first 2,000 rows. Downloads include all rows.')
+ else if(!data.rows.length)note=append(root,'pre',data.text)
 }
 function render(){
  clearTimeout(pending)
  pending=false
 
+ const previous=data
  data=parse(bytes)
+ index=Math.min(index,Math.max(0,data.groups.length-1))
  if(reader)status.textContent=bytes.length&&!data.complete?'Receiving data…':'Connected'
  el('results').hidden=!bytes.length
  el('hint').hidden=!reader||!!bytes.length
  el('open').hidden=!!bytes.length||!!reader
  document.body.classList.toggle('loaded',!!bytes.length)
  el('count').textContent=bytes.length?(data.complete?'Report received':'Partial report')+' · '+bytes.length+' bytes':'NO REPORT'
- tables(data)
+ tables(previous,data)
+ for(const id of ['save','csv','print'])el(id).disabled=!data.text
+ el('csv').disabled=!data.rows.length
+ el('raw').disabled=el('clear').disabled=!bytes.length
+ frameControls()
+}
+function frameControls(){
  el('panel').hidden=!data.groups.length
  el('position').textContent='Frame '+(index+1)+' of '+data.groups.length
  el('frame').textContent=data.groups[index]||''
  el('prev').disabled=index===0
  el('next').disabled=index+1>=data.groups.length
- for(const id of ['save','csv','print'])el(id).disabled=!data.text
- el('csv').disabled=!data.rows.length
- el('raw').disabled=el('clear').disabled=!bytes.length
 }
-el('prev').onclick=()=>{index--;render()}
-el('next').onclick=()=>{index++;render()}
+el('prev').onclick=()=>{index--;frameControls()}
+el('next').onclick=()=>{index++;frameControls()}
 el('clear').onclick=()=>{bytes=new Uint8Array();index=0;render()}
 el('print').onclick=()=>window.print()
 el('open').onclick=()=>el('file').click()
@@ -85,7 +104,7 @@ el('file').onchange=async()=>{
 function download(ext,content,type){
  const link=document.createElement('a')
  link.href=URL.createObjectURL(new Blob([content],{type}))
- link.download='MS509-report.'+ext
+ link.download=downloadName(new Date(),ext,singleSlot(data.rows))
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
@@ -117,8 +136,7 @@ button.onclick=async()=>{
      if(bytes.length+value.length>buffer.length)throw Error('1 MiB limit reached. Save and clear the capture.')
      buffer.set(value,bytes.length)
      bytes=buffer.subarray(0,bytes.length+value.length)
-     // A full batch can contain thousands of readings. Rebuild the
-     // tables after a pause instead of rebuilding on every serial byte.
+     // Batch incoming bytes before updating the preview.
      clearTimeout(pending)
      pending=setTimeout(render,250)
      if(value.length)status.textContent='Receiving data…'

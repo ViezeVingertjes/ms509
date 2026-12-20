@@ -1,3 +1,4 @@
+import {downloadName,rowsToAppend,singleSlot,unchangedRows} from './docs/report-view.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {parse,csv,csvCell,findSlotStart} from './docs/report-format.mjs'
@@ -68,3 +69,18 @@ assert.ok(parse(large).rows.length>50000)
 const duration=performance.now()-start
 assert.ok(duration<1000,'1 MiB report took '+duration+' ms')
 console.log('Report format checks passed in '+Math.round(duration)+' ms for 1 MiB')
+
+const stamp=new Date(2026,11,20,9,5)
+assert.equal(downloadName(stamp,'csv'),'MS509-2026-12-20-0905.csv')
+assert.equal(downloadName(stamp,'csv',2),'MS509-2026-12-20-0905-slot2.csv')
+const readings=Array.from({length:2100},(_,i)=>({value:String(i)}))
+assert.deepEqual(rowsToAppend(1990,readings),{append:readings.slice(1990,2000),truncated:true})
+assert.deepEqual(rowsToAppend(2000,readings),{append:[],truncated:true})
+assert.deepEqual(rowsToAppend(1,readings.slice(0,2),2),{append:[readings[1]],truncated:false})
+assert.equal(singleSlot(populated.rows),undefined)
+assert.equal(singleSlot(populated.rows.slice(0,2)),1)
+assert.equal(singleSlot(report.rows),undefined)
+const partial=parse(Buffer.from('\b\b1Live\b\b2RPM  810\b\b2RPM  92'))
+const full=parse(Buffer.from('\b\b1Live\b\b2RPM  810\b\b2RPM  920'))
+assert.equal(unchangedRows(partial.rows,full.rows,2),1)
+assert.equal(unchangedRows(full.rows,[],2),0)
