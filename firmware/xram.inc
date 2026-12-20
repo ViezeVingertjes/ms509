@@ -1,4 +1,4 @@
-; Provisional for emulation. Owner probe required before hardware use.
+; 0xAE probe passed on the M45PE16 bench scanner, 2026-12-20.
 x_range_0 = 0x0600
 x_range_1 = 0x0601
 x_range_2 = 0x0602

@@ -234,7 +234,7 @@ The v1.7.0 tag predates the published sources. Reproduce that image with the cur
 
 The 2.0.0 candidate is for offline validation until the owner completes the staged bench checks. Its manifest status is test and the default remains 1.9.0. A simulated reset with LEFT released matches the first 200,000 v1.9.0 instructions after excluding the lab stub. With LEFT held, both the stub and candidate reach 0x970C even with noncritical overlays poisoned. The updater still uses the protected display and language paths listed below. No STC programmer recovery is assumed.
 
-The checksum test injects UART input without altering the measured ROM. It checks all four output bytes and a limit of 2,000,000 machine cycles. A scan found no direct watchdog writes to SFR 0xE1 or 0xC1. The emulator checks stack headroom under Timer 1, all 256 descriptor indices, damaged slots, prompt decisions, LCD glyphs, cached protocol, tagged export, legacy printing and both Mode 06 readers. Physical RAM independence, clock timing, actual USB signatures, reconnect behavior and vehicle operation still require hardware evidence.
+The checksum test injects UART input without altering the measured ROM. It checks all four output bytes and a limit of 2,000,000 machine cycles. A scan found no direct watchdog writes to SFR 0xE1 or 0xC1. The emulator checks stack headroom under Timer 1, all 256 descriptor indices, damaged slots, prompt decisions, LCD glyphs, cached protocol, tagged export, legacy printing and both Mode 06 readers. Clock timing, actual USB signatures, reconnect behavior and vehicle operation still require hardware evidence.
 
 - Home moves the token index out of the text buffer, resynchronizes after a repeated R and suspends the cached protocol family to suppress K-line traffic.
 - Playback substitutes missing readings for invalid descriptors and bounds label copies. Export rejects damaged slot metadata. Tagged export uses its own flag so a menu cursor cannot change legacy print framing.
@@ -269,7 +269,7 @@ End addresses are exclusive. The reset hook redirects to the early check. LEFT s
 
 ## External RAM map
 
-These addresses are provisional until the owner probe confirms independent memory. The first ten bytes hold calibration data. The next 16 hold monitor and code state. The service byte ends the 1.x map. The last three bytes isolate Home and export state.
+On 2026-12-20 the owner reported XRAM OK on the M45PE16 bench scanner. The 0xAE probe returned 16 zero bytes for 0x0400–0x07FF. Block 9 covers all addresses below. This result applies to the tested scanner. The first ten bytes hold calibration data. The next 16 hold monitor and code state. The service byte ends the 1.x map. The last three bytes isolate Home and export state.
 
 | Symbol | Address |
 | --- | --- |
