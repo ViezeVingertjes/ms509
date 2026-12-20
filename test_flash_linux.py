@@ -1,6 +1,5 @@
 """Offline desktop updater tests. Never open hardware."""
-from contextlib import nullcontext, redirect_stdout
-import hashlib
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -21,34 +20,21 @@ class ImageTests(unittest.TestCase):
                     self.assertEqual(block[:4], b"\x55\xaa" + (64 * index).to_bytes(2, "big"))
                     self.assertEqual(block[-1], sum(block[:-1]) & 255)
 
-    def test_lab_allowlist(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(flash, "LAB", Path(tmp)):
-            image = Path(tmp) / "probe.bin"
-            data = bytes(61056)
-            image.write_bytes(data)
-            digest = hashlib.sha256(data).hexdigest()
-            (Path(tmp) / "LAB.json").write_text(json.dumps({image.name: digest}))
-            with patch("sys.argv", ["flash_linux.py", "--lab-image", str(image), "--check"]), \
-                 patch.object(flash, "adapter", side_effect=AssertionError):
-                flash.main()
-            other = image.with_name("unlisted.bin")
-            other.write_bytes(data)
-            with self.assertRaises(RuntimeError):
-                flash.lab_image(other)
-            image.write_bytes(data[:-1] + b"\x01")
-            with self.assertRaises(RuntimeError):
-                flash.prepare(flash.lab_image(image))
+    def test_invalid_firmware_rejected_before_usb(self):
+        for args in (["--version", "unlisted.bin"], ["--lab-image", "unlisted.bin"]):
+            with self.subTest(args=args), patch("sys.argv", ["flash_linux.py", *args]), \
+                 patch.object(flash, "adapter", side_effect=AssertionError), \
+                 redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as exc:
+                    flash.main()
+                self.assertEqual(exc.exception.code, 2)
 
-    def test_lab_requires_lab_confirmation(self):
-        with patch("sys.argv", ["flash_linux.py", "--lab-image", "example.bin"]), \
-             patch.object(flash, "lab_image", return_value={"file":"example.bin"}), \
-             patch.object(flash, "prepare", return_value=[]), \
-             patch.object(flash, "identity", return_value="fake"), \
-             patch.object(flash, "adapter", return_value=("fake", "fake")), \
-             patch("builtins.input", return_value="FLASH"), \
-             patch.object(flash, "install") as install:
+    def test_corrupt_default_image_rejected_before_usb(self):
+        with patch("sys.argv", ["flash_linux.py"]), \
+             patch.object(Path, "read_bytes", return_value=bytes(61056)), \
+             patch.object(flash, "adapter", side_effect=AssertionError), \
+             self.assertRaisesRegex(flash.FlashError, "Firmware verification failed"):
             flash.main()
-            install.assert_not_called()
 
 
 CASES = json.loads((flash.ROOT / "test" / "protocol-cases.json").read_text())

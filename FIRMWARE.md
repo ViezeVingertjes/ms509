@@ -225,9 +225,12 @@ The menu uses the original two battery states. The outline replaces glyph 8A and
 
 Only the glyphs at 0x36BA–0x36C5 and version identifiers change. The emulator captures the six LCD columns in each state. Backlight, power management and battery detection are unchanged.
 
-## v2.0.0 development findings
+## v2.0.0 implementation notes
 
-- The lab probe clears TI before the first UART write. A preset transmit flag could let the second result overwrite the first. The lab tests check this setup and exercise the real UART and LCD routines.
+- The scanner consumes ESC through key release. Holding ESC during a redraw returns to Home without opening Setup.
+- The installers ignore an early 7B on builds requiring a 7A prompt. After restart they retry a silent checksum query and distinguish a version-only reply from a verified install.
+- The startup version is centered under the title. Menu counters have a six-pixel gap after the divider.
+- Reports keeps imported data when appending serial captures. The 2,000-row preview limit does not affect CSV and raw downloads.
 - The updater also passes through the stock dialog routine after ESC and completion. The USB prompt calls its line renderer directly, leaving the full dialog path unchanged. Emulator tests compare that path with stock and capture all three rendered LCD lines.
 - Tool version reporting tolerates unavailable commands, including a directory named sdcc on PATH. The assembler, linker and emulator must still execute successfully.
 - Both flashers require a second U12 confirmation after a silent identification. Noise, malformed checksums and late or duplicate prompts cannot authorize a transfer. ESC and timeout send no program handshake.
@@ -240,7 +243,7 @@ Only the glyphs at 0x36BA–0x36C5 and version identifiers change. The emulator 
 
 The v1.7.0 tag predates the published sources. Reproduce that image with the current base builder. The v1.7.1, v1.8.0 and v1.9.0 images build cumulatively. All four must match their published files byte for byte.
 
-A simulated reset with LEFT released matches the first 200,000 v1.9.0 instructions after excluding the lab stub. With LEFT held, both the stub and candidate reach 0x970C even with noncritical overlays poisoned. The updater still uses the protected display and language paths listed below. No STC programmer recovery is assumed.
+A simulated reset with LEFT released matches the first 200,000 v1.9.0 instructions after excluding the early LEFT stub. With LEFT held, both the isolated stub and the v2 firmware reach 0x970C even with noncritical overlays poisoned. The updater still uses the protected display and language paths listed below. No STC programmer recovery is assumed.
 
 The checksum test injects UART input without altering the measured ROM. It checks all four output bytes and a limit of 2,000,000 machine cycles. A scan found no direct watchdog writes to SFR 0xE1 or 0xC1. The emulator checks stack headroom under Timer 1, all 256 descriptor indices, damaged slots, prompt decisions, LCD glyphs, cached protocol, tagged export, legacy printing and both Mode 06 readers. These simulations do not establish vehicle compatibility.
 
@@ -277,7 +280,7 @@ End addresses are exclusive. The reset hook redirects to the early check. LEFT s
 
 ## External RAM map
 
-On 2026-12-20 the owner reported XRAM OK on the M45PE16 bench scanner. The 0xAE probe returned 16 zero bytes for 0x0400–0x07FF. Block 9 covers all addresses below. This result applies to the tested scanner. The first ten bytes hold calibration data. The next 16 hold monitor and code state. The service byte ends the 1.x map. The last three bytes isolate Home and export state.
+The tested M45PE16 scanner passed the RAM check for 0x0400–0x07FF, including the addresses below. The first ten bytes hold calibration data. The next 16 hold monitor and code state. The service byte ends the 1.x map. The last three bytes isolate Home and export state.
 
 | Symbol | Address |
 | --- | --- |
@@ -311,14 +314,3 @@ On 2026-12-20 the owner reported XRAM OK on the M45PE16 bench scanner. The 0xAE 
 | `x_home_state` | `0x061b` |
 | `x_export_flag` | `0x061c` |
 | `x_saved_family` | `0x061d` |
-- Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
-- ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.
-- Both installers ignore a stray 7B before 7A when the running build requires confirmation. Installing from v1.9.0 still accepts the original direct reply.
-- Build A0 / F485 keeps the timer fix and centers the startup version under Read My Car by skipping three spaces. The menu divider leaves one blank character before the counter. Emulator tests check both text centers and the LCD columns for three to five character counters.
-- On the bench, the F5A3 candidate declined after 15.02 seconds with no key pressed. ESC worked and returned to Home. The original calculation assumed the same timer rate as the 12T emulator. Candidate 7DDF doubles the delay operand at 0x0D4C from 60 to 120. The regression test compares emulated delay costs against the physical measurement. The estimated timeout is 30.03 seconds. Both hardware checks still require an actual decline in 28–32 seconds.
-- Reports now retain imported bytes when a subsequent serial capture appends to them. Offline page tests exercise the 2,000-row cap, full CSV and raw downloads, helper confirmation, cancellation and mismatch recovery.
-
-- A Linux browser install from v1.9.0 acknowledged all 954 blocks after two retries of block 1. The adapter returned as a replacement port and reported Down (6 bytes). The first checksum query was silent, then the version query reported v2.0.0. Both installers now retry a silent checksum and distinguish a version-only result from a verified install. With the scanner at Home, `python3 flash_linux.py --verify-installed 2.0.0` checks the installed build and checksum without issuing an update request.
-- A subsequent read-only check at Home returned build A0 and checksum F5A3, matching the earlier test image. This verifies that image independently of the first restart query. The startup contrast test covers all 17 accepted levels, including the old default, and the invalid values on either side of both validation ranges.
-- The flasher separates file verification from the scanner’s install result. File details now show the selected image’s full SHA-256, with a copy button and release link when available. Both pages group setup by action. Reports shows the one-slot and all-slot instructions once connected.
-- The [owner bench runner](firmware/README.md#one-command-owner-bench) checks both prompt paths, requires matching build and checksum after candidate installs, and leaves uncertain tests pending. It records reconnect branches and signature names. It cannot certify display behavior, create erased slots or approve a release.

@@ -2,7 +2,6 @@
 import argparse
 import fcntl
 import hashlib
-import json
 import os
 from pathlib import Path
 import time
@@ -11,7 +10,6 @@ from typing import Callable
 from firmware.manifest import load
 
 ROOT = Path(__file__).resolve().parent
-LAB = ROOT / "firmware" / "out" / "lab"
 MANIFEST = load()
 IMAGES = {entry["id"]: entry for entry in MANIFEST["images"]}
 DEFAULT = next(entry["id"] for entry in IMAGES.values() if entry["default"])
@@ -26,17 +24,9 @@ def require(ok, message):
         raise FlashError(message)
 
 
-def lab_image(path: Path) -> dict:
-    require(path.resolve().parent == LAB and not path.is_symlink(), "Use a local lab build")
-    checksums = json.loads((LAB / "LAB.json").read_text())
-    require(path.name in checksums, "Unknown lab image")
-    return {"file": path.name, "sha256": checksums[path.name], "lab": True}
-
-
 def prepare(image: dict) -> list[bytes]:
     filename, digest = image["file"], image["sha256"]
-    directory = LAB if image.get("lab") else ROOT / "docs"
-    data = (directory / filename).read_bytes()
+    data = (ROOT / "docs" / filename).read_bytes()
     require(len(data) == 61056 and hashlib.sha256(data).hexdigest() == digest,
             "Firmware verification failed")
     blocks = []
@@ -235,7 +225,6 @@ def main():
     versions.add_argument("--version", choices=list(IMAGES), help=f"select firmware (default {DEFAULT})")
     versions.add_argument("--verify-installed", choices=[k for k,i in IMAGES.items() if i["checksum"]],
                           help="read the checksum at Home without entering PC mode")
-    versions.add_argument("--lab-image", type=Path, help="local lab build listed in LAB.json")
     versions.add_argument("--stock", action="store_true", help="restore the original application")
     parser.add_argument("--check", action="store_true", help="verify files without opening USB")
     parser.add_argument("--browser", action="store_true", help="open a local browser window")
@@ -253,15 +242,11 @@ def main():
         print(f"Verified: v{image['version']} installed")
         return
     if args.browser:
-        require(not args.check and not args.lab_image and not args.stock and not args.version, "Use --browser by itself")
+        require(not args.check and not args.stock and not args.version, "Use --browser by itself")
         from local_ui import launch
         launch()
         return
-    if args.lab_image:
-        print("LAB IMAGE, not for distribution")
-        image = lab_image(args.lab_image)
-    else:
-        image = IMAGES["stock" if args.stock else args.version or DEFAULT]
+    image = IMAGES["stock" if args.stock else args.version or DEFAULT]
     blocks = prepare(image)
     print(image["file"], "verified", len(blocks), "blocks")
     if args.check:
@@ -271,8 +256,7 @@ def main():
     print("Selected", port, "FTDI USB adapter. USB cannot verify the scanner model.")
     print("MS509 M45PE16 only. Disconnect from the car. Use Home or hold LEFT on USB power-up.")
     print("The update can erase the scanner. Keep USB connected until restart.")
-    word = "LAB" if args.lab_image else "FLASH"
-    if input(f"If the scanner is on USB only, type {word} to install: ") != word:
+    if input("If the scanner is on USB only, type FLASH to install: ") != "FLASH":
         return
     result = install(root, port, blocks, image, check=check)
     require(result["verified"] is not False, "Installation verification failed.")

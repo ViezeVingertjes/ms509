@@ -136,7 +136,6 @@ def verify():
     run("firmware/test_build.py")
     write_images()
     run("firmware/test_versions.py")
-    run("firmware/test_lab.py")
     run("firmware/test_home.py")
     run("firmware/test_battery.py")
     run("firmware/test_playback.py")

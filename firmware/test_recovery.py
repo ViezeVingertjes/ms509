@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import BODY, DOCS, NAME, ROOT, assemble_source, transform
 from disasm import LENGTH
 from checks import COPY_CASES, code_references, starts
-from lab import build_stub
 from recovery import RECOVERY_CRITICAL, STUB_RANGES
 from versions import REGIONS, images
 
@@ -57,8 +56,16 @@ def trace(rom: bytes, steps: int, left_held: bool) -> list[int]:
 class Recovery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.lab = transform(build_stub()[:BODY])
-        cls.roms = {"stub": cls.lab}
+        # Isolate the early LEFT route so the rest of the boot trace can be
+        # compared directly with v1.9.0. No installable test image is needed.
+        source = (ROOT / "revisions/200.asm").read_text().split("; End of recovery stub")[0]
+        stub = bytearray(BASE)
+        for pc, value in assemble_source(source).items():
+            if not any(lo <= pc < hi for lo, hi in STUB_RANGES):
+                raise ValueError(f"Recovery stub exceeds allocation at {pc:#x}")
+            stub[pc] = value
+        cls.stub = bytes(stub)
+        cls.roms = {"stub": cls.stub}
         for version, data in images():
             if version in ("2.0.0", "2.0.1"):
                 cls.roms[version] = transform(data[:BODY])
@@ -96,9 +103,8 @@ dx 0x30c 0x30e""")
                     self.assertIn("0x030c 41 42 00", log)
 
     def test_released_trace_equivalent(self):
-        self.assertEqual(self.lab[0x2CE6], 0xAF)
         ref = trace(BASE, STEPS, False)
-        boot = trace(self.lab, STEPS + 100, False)
+        boot = trace(self.stub, STEPS + 100, False)
         normal = [pc for pc in boot if not any(a <= pc < b for a, b in COPY_CASES)]
         self.assertEqual(normal[:STEPS], ref)
 
@@ -117,7 +123,7 @@ dx 0x30c 0x30e""")
                     end = pc + LENGTH[rom[pc]]
                     self.assertEqual(rom[pc:end], STOCK[pc:end], hex(pc))
                 for lo, hi, _ in RECOVERY_CRITICAL:
-                    expected = self.lab if (lo, hi) in STUB_RANGES else BASE
+                    expected = self.stub if (lo, hi) in STUB_RANGES else BASE
                     self.assertEqual(rom[lo:hi], expected[lo:hi], hex(lo))
 
     def test_stub_independent(self):
