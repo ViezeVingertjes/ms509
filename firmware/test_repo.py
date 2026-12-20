@@ -1,4 +1,7 @@
 """Offline repository consistency checks."""
+import hashlib
+import re
+from firmware import manifest
 import subprocess
 import unittest
 from pathlib import Path
@@ -24,3 +27,17 @@ class RepositoryTests(unittest.TestCase):
     def test_no_tracked_caches(self):
         files = subprocess.check_output(['git', 'ls-files'], cwd=ROOT, text=True)
         self.assertNotRegex(files, r'__pycache__|\.ruff_cache')
+
+    def test_manifest_shape(self):
+        images = manifest.load()['images']
+        self.assertEqual(sum(i['default'] for i in images), 1)
+        self.assertEqual(len({i['id'] for i in images}), len(images))
+        for entry in images:
+            data = (ROOT / 'docs' / entry['file']).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), entry['sha256'])
+        for index, version in enumerate(('1.7.0', '1.7.1', '1.8.0', '1.9.0')):
+            self.assertEqual(manifest.image(version)['build'], 0x9C + index)
+
+    def test_firmware_md_hashes(self):
+        rows = re.findall(r'\(docs/([^)]+\.bin)\) \| `([a-f0-9]{64})`', (ROOT / 'FIRMWARE.md').read_text())
+        self.assertCountEqual(rows, [(i['file'], i['sha256']) for i in manifest.load()['images']])

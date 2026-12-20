@@ -1,11 +1,13 @@
 """Build cumulative, application versions from the reproduced base."""
 
 from hashlib import sha256
+import manifest
 
 from build import BODY, DOCS, NAME, ROOT, assemble_source, build, require, transform
 
-VERSIONS = ("1.7.1", "1.8.0", "1.9.0")
-BASE_SHA = "6b4892e211421971874bd4cc65d663a81bb111f2bc94e70e7545212641c9a6ea"
+REVISIONS = manifest.revisions()
+VERSIONS = tuple(entry["id"] for entry in REVISIONS)
+BASE_SHA = manifest.image("1.7.0")["sha256"]
 OUT = ROOT / "out"
 
 
@@ -14,11 +16,12 @@ def images():
     require(sha256(base).hexdigest() == BASE_SHA, "Unexpected base")
     original = transform(base[:BODY])
     for i, version in enumerate(VERSIONS):
+        entry = REVISIONS[i]
         app = bytearray(original)
         used = set()
         for revision in VERSIONS[: i + 1]:
             path = ROOT / "revisions" / (revision.replace(".", "") + ".asm")
-            patch = assemble_source(f"batch={int(i >= 2)}\n" + path.read_text())
+            patch = assemble_source(f"batch={int(entry['batch'])}\n" + path.read_text())
             require(not used.intersection(patch), "Overlapping revision patches")
             allowed = REGIONS[revision]
             for address, value in patch.items():
@@ -32,9 +35,9 @@ def images():
             require(app[addr : addr + 5] == b"1.7.0", "version")
             app[addr : addr + 5] = version.encode()
         require(app[0x2CE6] == 0x9C, "identification")
-        app[0x2CE6] = 0x9D + i
+        app[0x2CE6] = entry["build"]
         date = app.index(b"2026-12-18", 0xC3BF, 0xC42F)
-        app[date : date + 10] = b"2026-12-19"
+        app[date : date + 10] = entry["date"].encode("ascii")
         require(
             app[0x970C:0x9908] == original[0x970C:0x9908] and len(app) == BODY,
             "reserved area",
@@ -75,6 +78,6 @@ REGIONS = {
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     for version, data in images():
-        path = OUT / NAME.replace("1.7.0", version)
+        path = OUT / manifest.image(version)["file"]
         path.write_bytes(data)
         print(sha256(data).hexdigest(), path.name)

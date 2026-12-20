@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 
+import manifest
 from versions import (
     BODY,
     DOCS,
@@ -336,19 +337,20 @@ set mem xram 0x3a5 {count >> 8} {count & 255}""",
 
 if __name__ == "__main__":
     base = (DOCS / NAME).read_bytes()
-    for i, (version, data) in enumerate(images()):
-        name = NAME.replace("1.7.0", version)
+    for version, data in images():
+        entry = manifest.image(version)
+        name = entry["file"]
         assert (DOCS / name).read_bytes() == data
         assert data[BODY:] == base[BODY:] and len(data) == 61056
         rom = transform(data[:BODY])
-        assert rom[0x2CE6] == 157 + i
+        assert rom[0x2CE6] == entry["build"]
         font(rom)
         conflicting(rom)
         extra_limits(rom)
-        if i:
-            menu(rom, 6 + i)
+        if version != "1.7.1":
+            menu(rom, 7 + int(entry["batch"]))
             playback(rom)
-        if i == 2:
+        if entry["batch"]:
             slot_guards(rom)
             packet = usb(rom)
             legacy = usb(rom, False)
