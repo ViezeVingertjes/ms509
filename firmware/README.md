@@ -45,3 +45,18 @@ python3 flash_linux.py --version 1.9.0 --check
 ```
 
 The version builder verifies a byte-identical v1.7.0 before applying the assembly in revisions/. The address allowlist and overlap checks protect the application boundaries and original PC updater. Each version receives its own display strings and USB build byte. Output goes to firmware/out/. The tests compare the rebuilt versions with docs/ and run the actual application code in the emulator. Nothing in these commands opens a serial port.
+
+## Free code space
+
+Run `python3 firmware/freespace.py` from the repository root with the assembler and linker on PATH. The stock and v1.9.0 scan found **33 candidate bytes** in the two areas deliberately cleared by the builder. The largest contiguous gap is five bytes. Ends are exclusive. These are code addresses, separate from XRAM.
+
+| Bytes per gap | Candidate ranges |
+| ---: | --- |
+| 5 | 0x061B–0x0620, 0x0AAA–0x0AAF |
+| 4 | 0x075C–0x0760, 0x0825–0x0829, 0x0A70–0x0A74 |
+| 3 | 0x0A51–0x0A54, 0x0A61–0x0A64 |
+| 1 | 0x08C3–0x08C4, 0x0A83–0x0A84, 0x2A0B–0x2A0C, 0x2E6F–0x2E70, 0x2E90–0x2E91 |
+
+The scan excludes assembled bytes, generated tables, reserved code, revision allocations, decoded instructions and immediate references. It treats zeros elsewhere as possible indexed data. Computed jumps and indirect table accesses still require review before using a gap. Check the actual overlay with `python3 -m unittest firmware/test_checks.py`.
+
+The stock XRAM scan checks direct DPTR loads and paged MOVX instructions immediately following a P2 load. The high addresses 0x0E6A and 0x0E7E feed MOVC table readers. No direct XRAM reference was found in 0x05BE–0x0FFF. The scan cannot establish physical RAM capacity or rule out computed accesses.

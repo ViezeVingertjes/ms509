@@ -84,3 +84,33 @@ class CheckTests(unittest.TestCase):
             self.assertFalse(checks.recovery_errors("2.0.0", {7}))
             with patch.dict(recovery.RECOVERY_ALLOW, {"2.0.0": {(4, 7)}}):
                 self.assertFalse(checks.recovery_errors("2.0.0", {6}))
+
+    def test_freed_regions_unreferenced(self):
+        starts = checks.starts(STOCK)
+        for lo, hi in [(0x2979, 0x2E91), (0x37F2, 0x39D2)]:
+            refs = checks.code_references(STOCK, lo, hi, starts)
+            self.assertTrue(all(0x2979 <= addr < 0x2E91 for addr in refs), refs)
+
+    def test_stock_xram_ceiling(self):
+        self.assertEqual(checks.xram_references(STOCK, 0x05BE, 0x1000, checks.starts(STOCK)), [])
+
+    def test_reference_types(self):
+        rom = bytes.fromhex("90 06 00 93 90 06 01 e0 75 a0 06 f3 c1 02 d1 03 22")
+        starts = instruction_starts(rom, [0, 14])
+        self.assertEqual(checks.code_references(rom, 0x600, 0x604, starts), [0, 4, 12, 14])
+        self.assertEqual(checks.xram_references(rom, 0x600, 0x604, starts), [4, 11])
+        self.assertEqual(checks.xram_references(rom, 0x500, 0x600, starts), [])
+
+    def test_inventory_disjoint(self):
+        import freespace
+        import recovery
+        from versions import REGIONS
+        blocked = [(a, b) for a, b, _ in recovery.RESERVED]
+        for regions in REGIONS.values():
+            blocked.extend(regions)
+        app = RELEASES["1.9.0"]
+        gaps = freespace.inventory(STOCK, app)
+        self.assertTrue(gaps)
+        for lo, hi in gaps:
+            self.assertFalse(any(app[lo:hi]))
+            self.assertTrue(all(hi <= a or b <= lo for a, b in blocked))

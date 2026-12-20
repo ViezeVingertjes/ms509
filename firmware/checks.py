@@ -118,3 +118,45 @@ def check_overlay(version, stock, app, patched):
     errors.extend(recovery_errors(version, patched))
     if errors:
         raise ValueError("\n".join(errors))
+
+
+def code_references(rom: bytes, lo: int, hi: int, starts: set[int]) -> list[int]:
+    """Include all DPTR loads, even without an adjacent MOVC."""
+    refs = []
+    for i in sorted(starts):
+        op = rom[i]
+        if op == 0x90:
+            addresses = [int.from_bytes(rom[i+1:i+3], "big")]
+        elif op in (0x02, 0x12) or op & 0x0F == 1:
+            addresses = targets(rom, i)
+        else:
+            continue
+        if any(lo <= addr < hi for addr in addresses):
+            refs.append(i)
+    return refs
+
+
+def _reads_code(rom, addr):
+    # Stock passes some table addresses to helpers starting CLR A; MOVC.
+    if rom[addr:addr+1] in (b"\x12", b"\x02"):
+        dest = targets(rom, addr)
+        if not dest:
+            return False
+        addr = dest[0]
+    return rom.startswith((b"\x93", b"\xe4\x93"), addr)
+
+
+def xram_references(rom: bytes, lo: int, hi: int, starts: set[int]) -> list[int]:
+    """Conservatively include ambiguous DPTR loads and unknown Ri offsets."""
+    refs = []
+    for i in sorted(starts):
+        if rom[i] == 0x90:
+            addr = int.from_bytes(rom[i+1:i+3], "big")
+            if lo <= addr < hi and not _reads_code(rom, i + 3):
+                refs.append(i)
+        elif rom[i] in (0xE2, 0xE3, 0xF2, 0xF3):
+            if i - 3 in starts and rom[i-3:i-1] == b"\x75\xa0":  # MOV P2,#page
+                page = rom[i-1] << 8
+                if lo < page + 256 and hi > page:
+                    refs.append(i)
+    return refs
