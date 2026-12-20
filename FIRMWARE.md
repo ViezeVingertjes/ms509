@@ -192,7 +192,7 @@ Static observations from the decoded M45PE16 v1.7.0 application. Addresses are h
 
 ## Firmware versions
 
-All images target the M45PE16 MS509. The changes are cumulative. The flasher selects v2.0.0 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators.
+All images target the M45PE16 MS509. The changes are cumulative. The flasher selects v2.0.1 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators.
 
 ### v1.7.1
 

@@ -1,7 +1,7 @@
 if (window.top !== window.self) { document.body.textContent = 'Open this page directly.'; throw Error('framed') }
-import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=25'
-import {transfer,portFilter,matches,verifyRestart} from './serial.mjs?rev=25'
-import {platformOf,adviceFor,runningText,installResult,helperDeadline,stalled} from './ui-state.mjs?rev=25'
+import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=26'
+import {transfer,portFilter,matches,verifyRestart} from './serial.mjs?rev=26'
+import {platformOf,adviceFor,runningText,installResult,helperDeadline,stalled} from './ui-state.mjs?rev=26'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
 let manifest,images,image,busy=false,adapter=null

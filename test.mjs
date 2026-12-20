@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 import {identify,enterPcMode,verifyRestart,transfer,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
 import {loadManifest,visibleImages,verify} from './docs/manifest.mjs'
 const manifest=await loadManifest(async path=>({ok:true,json:async()=>JSON.parse(await readFile(new URL('./docs/'+path,import.meta.url)))}))
-const candidate=manifest.images.find(i=>i.id==='2.0.1')
-assert.equal(candidate.status,'test')
+const candidate={status:'test'}
+const staged={images:[...manifest.images,candidate]}
 for(const [host,native,visible] of [['viezevingertjes.github.io',false,false],['localhost',false,true],['127.0.0.1',false,true],['example.com',true,true]]){
- assert.equal(visibleImages(manifest,host,native).includes(candidate),visible)
+ assert.equal(visibleImages(staged,host,native).includes(candidate),visible)
 }
 const current=manifest.images.find(i=>i.default)
 for(const image of manifest.images)for(const signature of [[85,170,68,111,119,110],[83,84,68,111,119,110]])for(const extra of [0,4]){
@@ -164,7 +164,7 @@ for(const [response,error] of [['7b',/No answer/],['7a7c',/Declined on the scann
  assert.equal(writes.some(h=>h==='55aa417574656c'),response==='7a7b')
  check()
 }
-for(const reply of ['9e','a1']){
+for(const reply of ['9e','a0','a1','a2']){
  const {port,sleep,now,log,check}=fixture({phase:'verify',steps:[
   {host:'00524d432d504323',device:'',delay_ms:0},
   {host:'00524d432d504323',device:'',delay_ms:0},
@@ -172,7 +172,7 @@ for(const reply of ['9e','a1']){
  ],log:[]})
  navigator.serial.getPorts=async()=>[port]
  const result=await verifyRestart(port,{...current,checksum:true},log,manifest,sleep,now)
- assert.equal(result.verified,false)
+ assert.equal(result.verified,parseInt(reply,16)===current.build?null:false)
  assert.equal(result.build,parseInt(reply,16))
  check()
 }

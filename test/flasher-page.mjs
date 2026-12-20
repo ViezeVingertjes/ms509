@@ -5,9 +5,11 @@ const manifest=JSON.parse(readFileSync('docs/versions.json'))
 const current=manifest.images.find(i=>i.default)
 assert.deepEqual(manifest.images.filter(i=>i.default),[current])
 assert.equal(current.status,'stable')
-assert.deepEqual(manifest.images.filter(i=>i.status!=='stable').map(i=>i.id),['2.0.1'])
-assert.equal(current.release,'v2.0.0')
-const candidate=manifest.images.find(i=>i.id==='2.0.1')
+assert.ok(manifest.images.every(i=>i.status==='stable'))
+assert.equal(current.id,'2.0.1')
+assert.equal(current.release,'v'+current.version)
+const candidate={...current,id:'local-test',release:null,status:'test',default:false}
+manifest.images.push(candidate)
 // Advance the helper polling interval without waiting for wall-clock time.
 const schedule=globalThis.setTimeout
 globalThis.setTimeout=(fn,ms)=>ms===300?setImmediate(fn):schedule(fn,ms).unref()
@@ -79,7 +81,7 @@ for(const mode of ['confirm','decline','mismatch','cancel','fallback']){
  if(mode==='decline')assert.match(e.phase.textContent,/Declined/)
  if(mode==='fallback'){
   assert.equal(e.retryCheck.hidden,false)
-  assert.equal(e.verifyCommand.textContent,'python3 flash_linux.py --verify-installed 2.0.0')
+  assert.equal(e.verifyCommand.textContent,'python3 flash_linux.py --verify-installed '+current.version)
   assert.match(e.status.textContent,/Checksum unavailable/)
  }
  if(mode==='mismatch')assert.equal(e.steps.children.length,5)
