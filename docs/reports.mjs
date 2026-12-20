@@ -1,3 +1,4 @@
+if (window.top !== window.self) { document.body.textContent = 'Open this page directly.'; throw Error('framed') }
 import {parse,csv} from './report-format.mjs?rev=23'
 const el=id=>document.getElementById(id)
 const buffer=new Uint8Array(1048576)

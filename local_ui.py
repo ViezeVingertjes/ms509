@@ -10,6 +10,9 @@ from pathlib import Path
 from flash_linux import adapter, install, prepare, Declined, HandshakeError, IMAGES
 
 DOCS = Path(__file__).resolve().parent / "docs"
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+       "connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; "
+       "frame-ancestors 'none'")
 
 
 def create_server():
@@ -70,7 +73,7 @@ def create_server():
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Content-Security-Policy", CSP)
             try:
                 self.end_headers()
                 if data:

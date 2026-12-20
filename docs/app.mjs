@@ -1,3 +1,4 @@
+if (window.top !== window.self) { document.body.textContent = 'Open this page directly.'; throw Error('framed') }
 import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=23'
 import {transfer,portFilter,matches,verifyRestart} from './serial.mjs?rev=23'
 import {platformOf,adviceFor,shortHash,runningText,installResult,helperDeadline,stalled} from './ui-state.mjs?rev=23'
