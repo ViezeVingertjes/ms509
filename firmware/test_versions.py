@@ -18,6 +18,7 @@ if not __debug__:
     raise SystemExit("Assertions must be enabled")
 sys.path.insert(0, str(DOCS.parent))
 from simulator import simulate
+from stack import measure_stack
 
 
 def patch(mem, address, hexbytes):
@@ -67,7 +68,7 @@ def menu(rom, number):
     run(m, 0xFA00, 0xFA03)
 
 
-def usb(rom, batch=True):
+def usb_fixture(rom, batch=True):
     m = memory(rom)
     for addr in [0xEBDB, 0xE2E7, 0xE297]:
         m[addr] = 0x22
@@ -198,14 +199,16 @@ done:
         m[a] = v
     code = "123920" if batch else "7f01121e0a12edcb"
     patch(m, 0xFA00, code)
-    log = run(
+    return (
         m,
         0xFA00,
         0xFA00 + len(code) // 2,
         f"set mem iram 0x60 0 8\nset mem xram 0x03af {8 if batch else 4}",
-        "dx 0x800 0x9ff",
-        300000,
     )
+
+
+def usb(rom, batch=True):
+    log = run(*usb_fixture(rom, batch), "dx 0x800 0x9ff", 300000)
     return read(log, 0x800, 512).rstrip(b"\0")
 
 
@@ -335,7 +338,78 @@ set mem xram 0x3a5 {count >> 8} {count & 255}""",
         )
 
 
+def stack_peak(rom: bytes, scenario: str) -> int:
+    if scenario == "export":
+        return measure_stack(*usb_fixture(rom))
+
+    m = memory(rom)
+    if scenario == "discovery":
+        # One CAN PID support page, as in test_discovery.discover.
+        patch(m, 0xFA00, "7f 01 7d 00 12 be 25")
+        m[0xAD95] = m[0x8800] = 0x22
+        return measure_stack(m, 0xFA00, 0xFA07, """set mem xram 0x17a 3
+set mem iram 0x31 1
+set mem xram 1 9
+set mem xram 0x2b 65 0 128 0 2 0""")
+    if scenario == "System Status":
+        # Three CAN modules with the same PID 01 reply except for source R7.
+        m[0xAD95] = 0x22
+        patch(m, 0x8800, "90 00 29 ef f0 75 31 01 22")
+        return measure_stack(m, 0x9319, 0x9414, """set mem xram 0x17a 3
+set mem xram 0x17d 232 233 234
+set mem xram 0x1a6 3
+set mem xram 1 9
+set mem xram 0x28 7 232 6 65 1 2 7 1 0""")
+    if scenario == "permanent codes":
+        patch(m, 0xFA00, "7f 0a 12 c4 2f")
+        return measure_stack(m, 0xFA00, 0xFA05, f"""set mem xram 0x17a 3
+set mem xram 0x39a 1
+set mem iram 0x31 1
+set mem xram 1 65
+set mem xram 0x28 7 232 62 74 30 {"3 1 " * 30}""")
+    if scenario == "Home USB entry":
+        # Deliver the final newline after the parser accepted RMC-PC.
+        patch(m, 0xD2E0, "7f 7f 22")
+        m[0xEE54] = 0x22
+        m[m.index(b"\xe5\x99", 0x2DF0, 0x2E40) + 1] = 0x60
+        return measure_stack(m, 0xC92A, 0x970C, """set mem xram 0x276 6
+set mem iram 0x60 10
+set mem sfr 0x98 0x51""")
+    if scenario == "playback":
+        m[0xCFF2] = 0x22
+        return measure_stack(m, 0x4D39, 0x4DA2, """set mem iram 7 1
+set mem xram 0x3dc 150""")
+    raise ValueError(f"Unknown stack scenario {scenario!r}")
+
+
+def test_stack_counter():
+    # Let the pending ISR run after NOP, then exceed the limit and restore
+    # SP between observations. Sampling only the final SP would miss this.
+    m = memory(transform((DOCS / NAME).read_bytes()[:BODY]))
+    patch(m, 0xFA00, "00 75 81 f2 75 81 7d")
+    assert measure_stack(m, 0xFA00, 0xFA07, "") == 0xF2
+
+
+def test_stack_headroom():
+    for entry in manifest.load()["images"]:
+        version = entry["version"]
+        if version is None:
+            continue
+        rom = transform((DOCS / entry["file"]).read_bytes()[:BODY])
+        scenarios = ["discovery", "permanent codes", "System Status", "Home USB entry"]
+        if version not in ("1.7.0", "1.7.1"):
+            scenarios.append("playback")
+        if entry["batch"]:
+            scenarios.append("export")
+        for scenario in scenarios:
+            peak = stack_peak(rom, scenario)
+            print(f"{version} {scenario} peak SP {peak:#04x}")
+            assert peak <= 0xEF, (version, scenario, hex(peak))
+
+
 if __name__ == "__main__":
+    test_stack_counter()
+    test_stack_headroom()
     base = (DOCS / NAME).read_bytes()
     for version, data in images():
         entry = manifest.image(version)

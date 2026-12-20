@@ -49,3 +49,10 @@ class RepositoryTests(unittest.TestCase):
             for value in re.findall(r'\?rev=([\w.-]+)', page.read_text()):
                 self.assertEqual(value, rev, page.name)
         self.assertNotIn('v1.', (docs / 'index.html').read_text())
+
+    def test_verify_cli(self):
+        import sys
+        help_text = subprocess.check_output(
+            [sys.executable, 'firmware/versions.py', '--help'], cwd=ROOT, text=True)
+        self.assertIn('--verify', help_text)
+        self.assertEqual(manifest.load()['tools']['sdcc'], '4.5.0')

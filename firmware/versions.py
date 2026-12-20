@@ -1,6 +1,9 @@
 """Build cumulative, application versions from the reproduced base."""
 
+import argparse
 from hashlib import sha256
+import subprocess
+import sys
 import manifest
 from checks import check_overlay
 
@@ -80,9 +83,34 @@ REGIONS = {
 }
 
 
-if __name__ == "__main__":
+def write_images():
     OUT.mkdir(exist_ok=True)
     for version, data in images():
         path = OUT / manifest.image(version)["file"]
         path.write_bytes(data)
         print(sha256(data).hexdigest(), path.name)
+
+def verify():
+    require(__debug__, "Run verification with Python assertions enabled")
+
+    def run(*args):
+        print("+", *args, flush=True)
+        subprocess.run([sys.executable, *args], cwd=ROOT.parent, check=True)
+
+    run("firmware/build.py")
+    run("firmware/test_build.py")
+    write_images()
+    run("firmware/test_versions.py")
+    run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py")
+    for entry in manifest.load()["images"]:
+        if entry["version"] is not None:
+            run("test_discovery.py", entry["version"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify", action="store_true", help="rebuild and run offline firmware tests")
+    if parser.parse_args().verify:
+        verify()
+    else:
+        write_images()

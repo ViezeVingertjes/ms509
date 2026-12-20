@@ -3,6 +3,9 @@
 from checks import check_overlay
 
 import hashlib
+import os
+import sys
+import manifest
 import struct
 from pathlib import Path
 import subprocess
@@ -207,7 +210,27 @@ def build(stock, *, emitted=None):
     return transform(app, True) + stock[BODY:]
 
 
+def tool_versions():
+    expected = manifest.load()["tools"]
+    for name in ("sdas8051", "sdld", "sdcc", "ucsim", "node"):
+        tool = os.environ.get("MS509_UCSIM", "ucsim_51") if name == "ucsim" else name
+        try:
+            result = subprocess.run(
+                [tool, "-v"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True, timeout=5,
+            )
+            banner = next((line for line in result.stdout.splitlines() if line.strip()), "")
+        except FileNotFoundError:
+            banner = "unavailable"
+        print(f"{tool}: {banner}", flush=True)
+        version = expected[name]
+        matches = banner.startswith(f"v{version}.") if name == "node" else version in banner.split()
+        if not matches:
+            print(f"Warning: tested with {name} {version}", file=sys.stderr)
+
+
 if __name__ == "__main__":
+    tool_versions()
     image = build((DOCS / "Autel-MS509-M45PE16-Stock.bin").read_bytes())
     target = ROOT / "out" / NAME
     target.parent.mkdir(exist_ok=True)

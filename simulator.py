@@ -1,11 +1,12 @@
 """Shared uCsim runner for offline MS509 application tests."""
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
 
 
-def simulate(memory, commands):
+def simulate(memory, commands, ucsim=os.environ.get("MS509_UCSIM", "ucsim_51")):
     with tempfile.TemporaryDirectory() as tmp:
         binpath = Path(tmp) / "simulation.rom"
         hexpath = Path(tmp) / "simulation.ihx"
@@ -16,7 +17,7 @@ def simulate(memory, commands):
         script = Path(tmp) / "commands.txt"
         script.write_text(commands + "\n")
         return subprocess.run(
-            ["ucsim_51", "-c", "-", hexpath],
+            [ucsim, "-c", "-", hexpath],
             input=f'exec "{script}"\nquit\n',
             text=True,
             stdout=subprocess.PIPE,
