@@ -72,6 +72,7 @@ def images():
 # End-exclusive bounds. The former 20-glyph bitmap ends at 39d2.
 EXPORT_REPLACEMENTS = [(0x3920, 0x395B), (0x3992, 0x3999), (0x39A7, 0x39D1)]
 REGIONS = {
+    "2.0.1": [(0x36BA, 0x36C6)],
     "2.0.0": [
         (0xE1C7, 0xE1C9), (0x7AD5, 0x7AF8),
         *STUB_RANGES, *repack.REGIONS, repack.FREE,
@@ -115,7 +116,7 @@ def write_images(update=False):
         path.write_bytes(data)
         digest = sha256(data).hexdigest()
         print(digest, path.name)
-        if update and version == "2.0.0":
+        if update and version == VERSIONS[-1]:
             document = manifest.load()
             entry = next(i for i in document["images"] if i["id"] == version)
             require(entry["status"] == "test", "Cannot overwrite a stable image")
@@ -137,6 +138,7 @@ def verify():
     run("firmware/test_versions.py")
     run("firmware/test_lab.py")
     run("firmware/test_home.py")
+    run("firmware/test_battery.py")
     run("firmware/test_playback.py")
     run("firmware/test_export.py")
     run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py",
@@ -150,7 +152,7 @@ def verify():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--write-manifest", action="store_true", help="refresh only the v2 test image and its checksums")
+    modes.add_argument("--write-manifest", action="store_true", help="refresh only the newest test image and its checksums")
     modes.add_argument("--verify", action="store_true", help="rebuild and run offline firmware tests")
     args = parser.parse_args()
     if args.verify:

@@ -5,8 +5,8 @@ from build import BODY, DOCS, ROOT, assemble_source, transform
 import manifest
 
 
-def candidate():
-    return transform((DOCS / manifest.image("2.0.0")["file"]).read_bytes()[:BODY])
+def candidate(version="2.0.0"):
+    return transform((DOCS / manifest.image(version)["file"]).read_bytes()[:BODY])
 
 
 def session(rom, packet, keys=(), *, dirty=False, stop=0xc90a, steps=150000):
@@ -133,7 +133,7 @@ done:
         assert b"".join(rom[i:i+6] for i in glyphs) in data, (line, data.hex())
 
 
-def test_checksum_reply(rom):
+def test_checksum_reply(rom, build=160):
     from build import fletcher16
     expected = fletcher16(rom[:BODY])
     # Keep code memory intact for the checksum, including every UART byte.
@@ -157,7 +157,7 @@ step 1500000
     script += "di 7 7\nset mem bits 0x99 1\nstep 100\n"*4 + "state"
     log = simulate(rom, script)
     reply = bytes(int(b,16) for b in re.findall(r"^0x07 ([a-f0-9]{2}) ", log, re.M))
-    assert reply == bytes([160, expected >> 8, expected & 255, 160]), (reply,expected,log[-600:])
+    assert reply == bytes([build, expected >> 8, expected & 255, build]), (reply,expected,log[-600:])
     clocks = int(re.search(r"Total time since last reset=.*\((\d+) clks\)",log)[1])
     assert clocks < 2000000*12
     print("Checksum reply including token:", clocks//12, "machine cycles")
@@ -231,6 +231,7 @@ if __name__ == "__main__":
     old = transform((DOCS / manifest.image("1.9.0")["file"]).read_bytes()[:BODY])
     assert session(old, b"RMC-PC#")[0] == b""
     test_checksum_reply(candidate())
+    test_checksum_reply(candidate("2.0.1"), 161)
     test_prompt(candidate())
     test_home(candidate())
     test_cached_family(candidate())

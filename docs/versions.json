@@ -2,6 +2,22 @@
   "rev": 25,
   "images": [
     {
+      "id": "2.0.1",
+      "label": "Read My Car v2.0.1 (test)",
+      "file": "Read-My-Car-MS509-M45PE16-v2.0.1.bin",
+      "version": "2.0.1",
+      "sha256": "64897e76d97a79f3e41f4672ed81133e7710fd20a50c757305e7e92468df8ef7",
+      "build": 161,
+      "date": "2026-12-20",
+      "batch": true,
+      "confirm": true,
+      "checksum": true,
+      "sum": 58569,
+      "status": "test",
+      "default": false,
+      "details": "Clearer battery indicator with distinct outlined and filled symbols."
+    },
+    {
       "id": "2.0.0",
       "label": "Read My Car v2.0.0",
       "file": "Read-My-Car-MS509-M45PE16-v2.0.0.bin",

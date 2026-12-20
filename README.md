@@ -26,6 +26,7 @@ Install Read My Car v2.0.0 or restore the original application with a USB cable 
 | 1.8.0 | Adds **Main Menu → Playback Data** and shows recorded frame counts in **Select Memory**. A count of 00 means empty. A count of ?? means the stored count is out of range. |
 | 1.9.0 | Adds **Main Menu → Export slots**. Connect the Reports page by USB first. This command sends all three slots in order. **Print Data** remains available for a single recording or diagnostic report. |
 | 2.0.0 | Early LEFT recovery, confirmation on the scanner, install checksum and safer recording playback. |
+| 2.0.1 | Local test build. The battery indicator now shows an outline or a solid battery with a visible terminal. |
 
 For a local preview run `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` from the repository root and open [the local flasher](http://127.0.0.1:8080/) or [Reports](http://127.0.0.1:8080/reports.html). Selecting a version verifies the file. Installation requires separate confirmation.
 

@@ -15,7 +15,7 @@ RESERVED: list[tuple[int, int, str]] = [
 POLL_OPERANDS = {0xC92B: 0x2E, 0xC92C: 0x03}
 GRANDFATHERED: dict[str, set[int]] = {
     version: set(POLL_OPERANDS)
-    for version in ("1.7.0", "1.7.1", "1.8.0", "1.9.0", "2.0.0")
+    for version in ("1.7.0", "1.7.1", "1.8.0", "1.9.0", "2.0.0", "2.0.1")
 }
 
 # The early route is entirely independent through the first instruction
@@ -55,3 +55,4 @@ RECOVERY_ALLOW = {
     }.items()
 }
 RECOVERY_ALLOW["2.0.0"].update(STUB_RANGES)
+RECOVERY_ALLOW["2.0.1"] = RECOVERY_ALLOW["2.0.0"].copy()

@@ -26,6 +26,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
 | [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
 | [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
+| [v2.0.1](docs/Read-My-Car-MS509-M45PE16-v2.0.1.bin) | `64897e76d97a79f3e41f4672ed81133e7710fd20a50c757305e7e92468df8ef7` |
 | [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `4aa809f4fce7160407ac50cda9e8231eacb6105072f538bb31ff3741ebedc900` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
@@ -37,7 +38,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0, `9D` for v1.7.1, `9E` for v1.8.0, `9F` for v1.9.0, `A0` for v2.0.0 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0, `9D` for v1.7.1, `9E` for v1.8.0, `9F` for v1.9.0, `A0` for v2.0.0, `A1` for v2.0.1 |
 | Home (v1.1.0 through v1.9.0) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Request update from v2.0.0 Home | `00 52 4D 43 2D 50 43 0A` | `7A` after the prompt appears, then `7B` on ENTER or `7C` on ESC or timeout |
 | Check v2 application | `00 52 4D 43 2D 50 43 23` | `A0`, sum high, sum low, `A0` |
@@ -217,6 +218,12 @@ The scanner reported build A0 and checksum F485. Startup, Home, Tool Information
 Both installers returned to Home after ESC and after the unattended prompt. Linux measured 30.017 seconds and the browser measured 30.021 seconds. The browser reinstall, Linux reinstall, LEFT stock restore and PC-mode reinstall each acknowledged 954 blocks. Stock booted normally. The automatic checksum retry verified F485 after each v2 reinstall.
 
 Every observed reset used a replacement port and returned `Down` (6 bytes). The installers now stop before the download handshake if the original port persists. Offline tests cover a delayed replacement, an unchanged port and both `Down` and `STDown` signatures.
+
+### v2.0.1 battery indicator
+
+The menu uses the original two battery states. The outline replaces glyph 8A and the solid battery replaces 8B. Both have a centered terminal. The external-power state still clears the icon. The input reports one bit, so the filled symbol does not measure a percentage.
+
+Only the glyphs at 0x36BA–0x36C5 and version identifiers change. The emulator captures the six LCD columns in each state. Backlight, power management and battery detection are unchanged.
 
 ## v2.0.0 development findings
 

@@ -5,10 +5,10 @@ import assert from 'node:assert/strict'
 import {identify,enterPcMode,verifyRestart,transfer,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
 import {loadManifest,visibleImages,verify} from './docs/manifest.mjs'
 const manifest=await loadManifest(async path=>({ok:true,json:async()=>JSON.parse(await readFile(new URL('./docs/'+path,import.meta.url)))}))
-const candidate={status:'test'}
-const staged={images:[...manifest.images,candidate]}
+const candidate=manifest.images.find(i=>i.id==='2.0.1')
+assert.equal(candidate.status,'test')
 for(const [host,native,visible] of [['viezevingertjes.github.io',false,false],['localhost',false,true],['127.0.0.1',false,true],['example.com',true,true]]){
- assert.equal(visibleImages(staged,host,native).includes(candidate),visible)
+ assert.equal(visibleImages(manifest,host,native).includes(candidate),visible)
 }
 const current=manifest.images.find(i=>i.default)
 for(const image of manifest.images)for(const signature of [[85,170,68,111,119,110],[83,84,68,111,119,110]])for(const extra of [0,4]){
@@ -387,7 +387,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
  assert.equal(duplicate,false)
 }
 
-for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,'1.6.2'],[156,'1.7.0'],[157,'1.7.1'],[158,'1.8.0'],[159,'1.9.0'],[160,manifest.images.find(i=>i.build===160)?.version],[0,undefined],[null,undefined],['slow','1.3.0']]){
+for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,'1.6.2'],[156,'1.7.0'],[157,'1.7.1'],[158,'1.8.0'],[159,'1.9.0'],[160,'2.0.0'],[161,'2.0.1'],[0,undefined],[null,undefined],['slow','1.3.0']]){
  let ms=0,input
  const written=[]
  const port={

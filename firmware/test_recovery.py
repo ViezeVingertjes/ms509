@@ -11,7 +11,7 @@ from disasm import LENGTH
 from checks import COPY_CASES, code_references, starts
 from lab import build_stub
 from recovery import RECOVERY_CRITICAL, STUB_RANGES
-from versions import REGIONS, VERSIONS, images
+from versions import REGIONS, images
 
 sys.path.insert(0, str(ROOT.parent))
 from simulator import simulate
@@ -59,8 +59,9 @@ class Recovery(unittest.TestCase):
     def setUpClass(cls):
         cls.lab = transform(build_stub()[:BODY])
         cls.roms = {"stub": cls.lab}
-        if "2.0.0" in VERSIONS:
-            cls.roms["2.0.0"] = transform(dict(images())["2.0.0"][:BODY])
+        for version, data in images():
+            if version in ("2.0.0", "2.0.1"):
+                cls.roms[version] = transform(data[:BODY])
 
     def test_copy_dispatch(self):
         # The Keil generic copy dispatch at 1D3F selects one of 16 SJMPs.

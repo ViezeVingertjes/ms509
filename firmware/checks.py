@@ -28,6 +28,7 @@ STOCK_DATA = (
     (0x1015, 0x102B),   # menu labels
     (0x110F, 0x111D),   # old print menu
     (0x2979, 0x2E91),   # retired bitmap
+    (0x36BA, 0x36C6),   # battery glyphs 8A and 8B
     (0x37F2, 0x39D2),   # 20 large glyphs
     (0xEBA7, 0xEBBB),   # version strings
 )
