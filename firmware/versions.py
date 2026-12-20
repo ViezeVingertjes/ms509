@@ -1,6 +1,8 @@
 """Build cumulative, application versions from the reproduced base."""
 
 import argparse
+import json
+from build import decode, fletcher16
 from hashlib import sha256
 import subprocess
 import sys
@@ -29,7 +31,10 @@ def images():
         used = set()
         for revision in VERSIONS[: i + 1]:
             path = ROOT / "revisions" / (revision.replace(".", "") + ".asm")
-            patch = assemble_source(f"batch={int(entry['batch'])}\n" + path.read_text())
+            source = f"batch={int(entry['batch'])}\n"
+            if revision == "2.0.0":
+                source += (ROOT / "xram.inc").read_text()
+            patch = assemble_source(source + path.read_text())
             require(not used.intersection(patch), "Overlapping revision patches")
             allowed = REGIONS[revision]
             for address, value in patch.items():
@@ -85,12 +90,21 @@ REGIONS = {
 }
 
 
-def write_images():
+def write_images(update=False):
     OUT.mkdir(exist_ok=True)
     for version, data in images():
         path = OUT / manifest.image(version)["file"]
         path.write_bytes(data)
-        print(sha256(data).hexdigest(), path.name)
+        digest = sha256(data).hexdigest()
+        print(digest, path.name)
+        if update and version == "2.0.0":
+            document = manifest.load()
+            entry = next(i for i in document["images"] if i["id"] == version)
+            require(entry["status"] == "test", "Cannot overwrite a stable image")
+            entry.update(sha256=digest, sum=fletcher16(decode(data)))
+            (DOCS / entry["file"]).write_bytes(data)
+            manifest.PATH.write_text(json.dumps(document, indent=2) + "\n")
+
 
 def verify():
     require(__debug__, "Run verification with Python assertions enabled")
@@ -113,8 +127,11 @@ def verify():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify", action="store_true", help="rebuild and run offline firmware tests")
-    if parser.parse_args().verify:
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--write-manifest", action="store_true", help="refresh only the v2 test image and its checksums")
+    modes.add_argument("--verify", action="store_true", help="rebuild and run offline firmware tests")
+    args = parser.parse_args()
+    if args.verify:
         verify()
     else:
-        write_images()
+        write_images(args.write_manifest)

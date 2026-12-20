@@ -42,6 +42,19 @@ def transform(data, encode=False):
     return bytes(out)
 
 
+def decode(image: bytes) -> bytes:
+    require(len(image) == 61056, "Unexpected firmware length")
+    return transform(image[:BODY])
+
+
+def fletcher16(app: bytes) -> int:
+    low = high = 0
+    for value in app:
+        low = (low + value) % 255
+        high = (high + low) % 255
+    return high << 8 | low
+
+
 def assemble_source(source):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)

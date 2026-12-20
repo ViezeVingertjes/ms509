@@ -56,3 +56,14 @@ class RepositoryTests(unittest.TestCase):
             [sys.executable, 'firmware/versions.py', '--help'], cwd=ROOT, text=True)
         self.assertIn('--verify', help_text)
         self.assertEqual(manifest.load()['tools']['sdcc'], '4.5.0')
+
+    def test_v200_identity(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'firmware'))
+        from build import decode
+        entry = manifest.image('2.0.0')
+        app = decode((ROOT / 'docs' / entry['file']).read_bytes())
+        for address in (0x2DBB, 0xEBAB, 0xEBB5):
+            self.assertEqual(app[address:address+5], b'2.0.0')
+        self.assertEqual(app[0x2CE6], 0xA0)
+        self.assertIn(entry['date'].encode(), app[0xC3BF:0xC42F])

@@ -26,6 +26,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
 | [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
 | [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
+| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `527923b8bf2c8f5c5e5be7767861242611f77488391eb93af80466749fbc73da` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -36,7 +37,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 | Phase | Host sends | Expected response |
 | --- | --- | --- |
-| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0, `9D` for v1.7.1, `9E` for v1.8.0, `9F` for v1.9.0 |
+| Check version at Home | `00 52 4D 43 2D 50 43 3F` at 80 ms intervals | `91` for v1.1.1, `92` for v1.2.0, `93` for v1.3.0, `94` for v1.3.1, `95` for v1.4.0, `96` for v1.4.1, `97` for v1.5.0, `98` for v1.5.1, `99` for v1.6.0, `9A` for v1.6.1, `9B` for v1.6.2, `9C` for v1.7.0, `9D` for v1.7.1, `9E` for v1.8.0, `9F` for v1.9.0, `A0` for v2.0.0 |
 | Home (v1.1.0 and later) | `00 52 4D 43 2D 50 43 0A` at 80 ms intervals | `7B` before entering the normal LEFT path |
 | Start | `55 AA 41 75 74 65 6C` | Read up to 10 bytes. Require the complete six-byte prefix `55 AA Down` or `STDown` |
 | Data | `55 AA`, 16-bit big-endian byte offset, 64 file bytes, checksum | `55 AA 44 4F 4E` for each block |

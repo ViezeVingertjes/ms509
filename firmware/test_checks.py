@@ -60,7 +60,7 @@ class CheckTests(unittest.TestCase):
         base = build((DOCS / "Autel-MS509-M45PE16-Stock.bin").read_bytes())
         for version, image in [("1.7.0", base), *images()]:
             with self.subTest(version=version):
-                self.assertEqual(transform(image[:BODY]), RELEASES[version])
+                self.assertEqual(transform(image[:BODY]), decode(NAME.replace("1.7.0", version)))
 
     def test_reserved_blocks_new_patch(self):
         errors = checks.reserved_errors("2.0.0", {0xC1C4})
