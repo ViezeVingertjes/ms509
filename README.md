@@ -120,4 +120,4 @@ Open **Connection log** and click **Download log** before closing the tab. The l
 
 [Build the M45PE16 firmware](firmware/) from the included stock application and the Read My Car changes. The build runs offline. See the [firmware reference](FIRMWARE.md) for the memory layout, update protocol and test coverage.
 
-Independent community project. See also [Read My Car](https://github.com/ViezeVingertjes/read-my-car).
+Independent community project.
