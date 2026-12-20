@@ -244,7 +244,8 @@ confirm:
     ljmp 0x2b00
 tick:
     mov r6,#0
-    mov r7,#120
+    ; Stock delay unit is 2 ms at 12 MHz in 12T mode.
+    mov r7,#60
     lcall 0xe2e7
     djnz r1,wait_key
 decline:

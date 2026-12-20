@@ -16,7 +16,7 @@ def session(rom, packet, keys=(), *, dirty=False, stop=0xc90a, steps=150000):
     m[m.index(b"\xe5\x99", 0x2e06, 0x2e40)+1] = 0x60
     patch(m, 0xee54, "a8 61 a6 07 05 61 22")
     patch(m, 0xebfa, "a8 62 e6 ff 05 62 22")
-    # Replace delays by a counter. The prompt must request 250 x 120 ms.
+    # Replace delays by a counter. Measure the actual delay separately.
     patch(m, 0xe2e7, "05 63 8f 64 8e 65 22")
     script = """set mem sfr 0x81 125
 fill xram 0 0xfff 0
@@ -84,7 +84,17 @@ def test_prompt(rom):
     assert session(rom, token, [111,95])[0] == b"\x7a\x7c"
     reply, tail = session(rom, token)
     assert reply == b"\x7a\x7c"
-    assert "0x61 32 50 fa 78 00" in tail
+    # Execute one real delay, then scale by the number of calls seen in
+    # the complete timeout path. uCsim reports oscillator ticks (12T).
+    counter = re.search(r"^0x61 32 50 (..)[ ](..) (..)", tail, re.M)
+    calls, low, high = (int(value, 16) for value in counter.groups())
+    timer = memory(rom)
+    patch(timer, 0xfa00, f"7e {high:02x} 7f {low:02x} 12 e2 e7")
+    state = run(timer, 0xfa00, 0xfa07, dump="state", steps=250000)
+    ticks = int(re.search(r"Total time since last reset=.*\((\d+) clks\)", state)[1])
+    seconds = calls * ticks / 12_000_000
+    assert 29.95 <= seconds <= 30.1, seconds
+    print(f"Prompt delay at 12 MHz (12T): {seconds:.3f} s")
     original = transform((DOCS / manifest.image("stock")["file"]).read_bytes()[:BODY])
     assert rom[0x8ecf:0x90ef] == original[0x8ecf:0x90ef]
     # Capture LCD data from the mode 2 renderer before the prompt byte.
