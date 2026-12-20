@@ -49,7 +49,7 @@ step {steps}
 def test_home(rom):
     assert session(rom,b"RMC-PC?")[0] == b"\xa0"
     for token in (b"RRMC-PC\n", b"RMC-PXRMC-PC\n"):
-        assert session(rom, token, [127,111], dirty=True, stop=0x970c)[0] == b"\x7b"
+        assert session(rom, token, [127,111], dirty=True, stop=0x970c)[0] == b"\x7a\x7b"
     for bad in (b"RMC-PC\r", b"RMC-PCX", b"RMC-PC?\n"):
         assert 0x7a not in session(rom,bad)[0]
 
@@ -78,6 +78,48 @@ set mem bits 0x8f 1""", "dx 0x17a 0x17a\ndx 0x61d 0x61d\nstate")
     assert "0x048e 04 " in log
 
 
+def test_prompt(rom):
+    token = b"RMC-PC\n"
+    assert session(rom, token*2, [127,95,127,95])[0] == b"\x7a\x7c"*2
+    assert session(rom, token, [111,95])[0] == b"\x7a\x7c"
+    reply, tail = session(rom, token)
+    assert reply == b"\x7a\x7c"
+    assert "0x61 32 50 fa 78 00" in tail
+    original = transform((DOCS / manifest.image("stock")["file"]).read_bytes()[:BODY])
+    assert rom[0x8ecf:0x90ef] == original[0x8ecf:0x90ef]
+    # Capture LCD data from the mode 2 renderer before the prompt byte.
+    m = memory(rom)
+    m[0xec50] = 0x22  # ignore the preceding screen clear
+    for i, value in assemble_source("""
+.area LCD (ABS,CODE)
+.org 0xee36
+    ljmp capture
+.org 0xfa20
+capture:
+    jnb 0x06,done
+    push dpl
+    push dph
+    push acc
+    mov dph,#9
+    mov dpl,0x69
+    mov a,r7
+    movx @dptr,a
+    inc 0x69
+    pop acc
+    pop dph
+    pop dpl
+done:
+    ret
+""").items():
+        m[i] = value
+    log = run(m, 0x2e2e, 0xee54, "set mem sfr 0x82 27 6", "dx 0x900 0x9ff")
+    data = read(log, 0x900, 256)
+    for line in (b"USB update?", b"ENTER = yes", b"ESC = no"):
+        glyphs = [0x343e + 6*(char-32) for char in line]
+        assert b"".join(rom[i:i+6] for i in glyphs) in data, (line, data.hex())
+
+
 if __name__ == "__main__":
+    test_prompt(candidate())
     test_home(candidate())
     test_cached_family(candidate())

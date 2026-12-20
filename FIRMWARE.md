@@ -26,7 +26,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
 | [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
 | [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
-| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `d0aa6c30d00195e67be4d63676d8915a0b7dba12890c25aee5bb8898dd069948` |
+| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `371e6ead9f38ef2c6fe773dc3789663ec9b57eccc2b820a57f11089f81d435cd` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -214,3 +214,4 @@ The batch skips invalid field counts, invalid descriptor indices and counts outs
 ## v2.0.0 development findings
 
 - The lab probe clears TI before the first UART write. A preset transmit flag could let the second result overwrite the first. The lab tests check this setup and exercise the real UART and LCD routines.
+- The updater also passes through the stock dialog routine after ESC and completion. The USB prompt calls its line renderer directly, leaving the full dialog path unchanged. Emulator tests compare that path with stock and capture all three rendered LCD lines.

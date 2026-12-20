@@ -171,6 +171,8 @@ real_detail:
     ljmp leave_home
 .org 0x2e22
     ljmp mismatch
+.org 0x2e2e
+    ljmp prompt
 .org 0x0cd0
 enter_home:
     mov dptr,#0x017a
@@ -199,3 +201,66 @@ query:
     lcall 0x2cdf
     ljmp 0x2e25
 
+; Use the stock mode 2 line renderer directly. Never intercept 8FC7:
+; the stock updater also returns through it after a restore or ESC.
+.org 0x0cfc
+show_line:
+    lcall 0xdad0
+    mov r7,a
+    ljmp 0xb2ad
+prompt:
+    clr a
+    movx @dptr,a
+    lcall 0xec50
+    mov r1,#<message
+    mov r2,#>message
+    mov r5,#3
+    lcall show_line
+    mov r1,#<yes
+    mov r2,#>yes
+    mov r5,#4
+    lcall show_line
+    mov r1,#<no
+    mov r2,#>no
+    mov r5,#5
+    lcall show_line
+    mov r7,#0x7a
+    lcall 0xee54
+    mov r1,#250
+    mov r2,#0
+wait_key:
+    lcall 0xebfa
+    cjne r7,#0x7f,pressed
+    mov r2,#1
+    sjmp tick
+pressed:
+    cjne r7,#0x5f,confirm
+    sjmp decline
+confirm:
+    cjne r7,#0x6f,tick
+    mov a,r2
+    jz tick
+    mov r7,#0x7b
+    lcall 0xee54
+    ljmp 0x2b00
+tick:
+    mov r6,#0
+    mov r7,#120
+    lcall 0xe2e7
+    djnz r1,wait_key
+decline:
+    mov r7,#0x7c
+    lcall 0xee54
+    lcall 0xeb75
+    clr 0x98
+    mov r7,#0x7f
+    ret
+message:
+    .ascii "USB update?"
+    .db 0
+yes:
+    .ascii "ENTER = yes"
+    .db 0
+no:
+    .ascii "ESC = no"
+    .db 0

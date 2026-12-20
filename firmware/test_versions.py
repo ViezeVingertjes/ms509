@@ -372,8 +372,12 @@ set mem xram 0x28 7 232 62 74 30 {"3 1 " * 30}""")
         patch(m, 0xD2E0, "7f 7f 22")
         m[0xEE54] = 0x22
         m[m.index(b"\xe5\x99", 0x2DF0, 0x2E40) + 1] = 0x60
+        if rom[0x2CE6] >= 0xA0:
+            patch(m, 0xebfa, "af 62 75 62 6f 22")
+            m[0xe2e7] = 0x22
         return measure_stack(m, 0xC92A, 0x970C, """set mem xram 0x276 6
 set mem xram 0x61b 6
+set mem iram 0x62 127
 set mem iram 0x60 10
 set mem sfr 0x98 0x51""")
     if scenario == "playback":

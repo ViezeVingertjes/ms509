@@ -278,7 +278,11 @@ def home_input(rom, key=0x7F, packet=b""):
     mem[0xEE54:0xEE57] = bytes.fromhex("8f 61 22")
     read = mem.index(bytes.fromhex("e5 99"), 0x2DF0, 0x2E40)
     mem[read + 1] = 0x60
+    if mem[0x2CE6] >= 0xA0:
+        mem[0xEBFA:0xEC00] = bytes.fromhex("af 62 75 62 6f 22")
+        mem[0xE2E7] = 0x22
     script = """set mem sfr 0x81 125
+set mem iram 0x62 127
 set mem iram 0x61 0
 set mem xram 0x276 0
 set mem xram 0x61b 0
@@ -289,7 +293,7 @@ break 0x970c
         script += f"""set mem iram 0x60 {value}
 set mem sfr 0x98 {0x51 if packet else 0x50}
 pc 0xc92a
-step 100
+step 150000
 """
     log = simulate(mem, script + "di 0x61 0x61")
     pc = log.count("Stop at 0x00970c")
