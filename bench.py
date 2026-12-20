@@ -89,9 +89,22 @@ class Scanner:
         return root, port, check
 
 
-def verify(connection):
+def verify(connection, record=None):
     _, port, check = connection
     result = flash.verify_restart(port, V2, check=check)
+    # Only the initial check may offer migration. Never treat a previous
+    # candidate as a successful verification or reuse its bench passes.
+    stage = "F5A3 timer update"
+    if (record is not None and not record.data["passed"] and
+            V2["status"] == "test" and V2["sum"] == 0x7DDF and
+            result["build"] == V2["build"] and result["sum"] == 0xF5A3):
+        def upgrade():
+            print("F5A3 has the 15-second timeout. The corrected candidate is 7DDF.")
+            confirm("Install the timer fix now? Press ENTER on the scanner within 15 seconds when prompted.", "FLASH")
+            return program(connection, V2, False, record.programming)
+
+        record.step(stage, upgrade)
+        return "Timer update verified. Starting checks on the corrected candidate."
     require(result["verified"] is True, "Could not verify the v2 checksum. Leave the scanner at Home.")
     return f"Build {result['build']:02X}, checksum {result['sum']:04X}"
 
@@ -249,7 +262,7 @@ def run(record):
     from bench_browser import browser_test
     require(not record.data.get("write_in_progress"), UNCERTAIN)
     print("MS509 M45PE16 only. Disconnect the car. Close serial apps and other FTDI devices.")
-    print("Full run: three v2 installs and one stock restore. Each write needs approval.")
+    print("Full run: three v2 installs and one stock restore, plus a timer update if running F5A3. Each write needs approval.")
     print("Keep USB connected during writes. Interrupting a write can disable the scanner.")
     confirm("Have you checked U12, completed the RAM and stub checks and connected only the scanner?", "M45PE16")
     scanner = Scanner()
@@ -259,7 +272,7 @@ def run(record):
         step("PC reinstall", lambda: install(scanner, record, V2, True))
     else:
         print("Checking v2 at Home…", flush=True)
-        print(verify(scanner.connection()))
+        print(verify(scanner.connection(), record))
     step("Version screens", lambda: observe("Do startup, Home and Tool Information show 2.0.0? Return to Home before answering."))
     step("Linux ESC", lambda: prompt_test(scanner, False))
     step("Linux timeout", lambda: prompt_test(scanner, True))

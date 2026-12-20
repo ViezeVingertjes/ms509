@@ -68,6 +68,40 @@ class BenchTests(unittest.TestCase):
             with self.assertRaises(flash.FlashError):
                 bench.verify(("root","port",lambda: None))
 
+    def test_timer_candidate_upgrade(self):
+        old = dict(build=160, sum=0xF5A3, verified=False)
+        new = dict(build=160, sum=bench.V2["sum"], verified=True)
+        connection = ("root", "port", lambda: None)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(flash, "verify_restart", side_effect=[old,new,old]), \
+             patch("builtins.input", return_value="FLASH"), patch.object(bench, "program") as program:
+            record = bench.Record(Path(tmp))
+            def install(conn, target, manual, mark):
+                self.assertEqual(conn, connection)
+                self.assertIs(target, bench.V2)
+                self.assertFalse(manual)
+                mark()
+                return "new checksum verified"
+            program.side_effect = install
+            bench.verify(connection, record)
+            program.assert_called_once()
+            self.assertNotIn("write_in_progress", record.data)
+            bench.verify(connection, record)
+            with self.assertRaises(flash.FlashError):
+                bench.verify(connection, record)
+            program.assert_called_once()
+
+    def test_timer_upgrade_refuses_other_images_silence_and_cancellation(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(bench,"program") as program:
+            record = bench.Record(Path(tmp))
+            for build, checksum, answer in ((159,0xF5A3,"FLASH"), (160,0x1111,"FLASH"),
+                                            (160,None,"FLASH"), (160,0xF5A3,"")):
+                reply = dict(build=build, sum=checksum, verified=False)
+                with patch.object(flash,"verify_restart",return_value=reply), \
+                     patch("builtins.input",return_value=answer), self.assertRaises(flash.FlashError):
+                    bench.verify(("root","port",lambda:None),record)
+            program.assert_not_called()
+            self.assertFalse(record.data["passed"])
+
     def test_export(self):
         packet = (flash.ROOT / "test/fixtures/export-populated.bin").read_bytes()
         summary = bench.parse_export(packet)

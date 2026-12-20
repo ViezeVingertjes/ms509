@@ -84,17 +84,21 @@ def test_prompt(rom):
     assert session(rom, token, [111,95])[0] == b"\x7a\x7c"
     reply, tail = session(rom, token)
     assert reply == b"\x7a\x7c"
-    # Execute one real delay, then scale by the number of calls seen in
-    # the complete timeout path. uCsim reports oscillator ticks (12T).
-    counter = re.search(r"^0x61 32 50 (..)[ ](..) (..)", tail, re.M)
+    # F5A3 took 15.02 s on the bench with 250 calls of 60 units.
+    # Compare stock Timer 0 costs, without assuming the board uses uCsim's
+    # oscillator divider. The independent physical gate remains 28–32 s.
+    counter = re.search(r"^0x61 32 50 (..) (..) (..)", tail, re.M)
     calls, low, high = (int(value, 16) for value in counter.groups())
-    timer = memory(rom)
-    patch(timer, 0xfa00, f"7e {high:02x} 7f {low:02x} 12 e2 e7")
-    state = run(timer, 0xfa00, 0xfa07, dump="state", steps=250000)
-    ticks = int(re.search(r"Total time since last reset=.*\((\d+) clks\)", state)[1])
-    seconds = calls * ticks / 12_000_000
+
+    def delay_ticks(units):
+        timer = memory(rom)
+        patch(timer, 0xfa00, f"7e {units >> 8:02x} 7f {units & 255:02x} 12 e2 e7")
+        state = run(timer, 0xfa00, 0xfa07, dump="state", steps=250000)
+        return int(re.search(r"Total time since last reset=.*\((\d+) clks\)", state)[1])
+
+    seconds = 15.02 * (calls * delay_ticks(high * 256 + low)) / (250 * delay_ticks(60))
     assert 29.95 <= seconds <= 30.1, seconds
-    print(f"Prompt delay at 12 MHz (12T): {seconds:.3f} s")
+    print(f"Predicted prompt delay from F5A3 bench measurement: {seconds:.3f} s")
     original = transform((DOCS / manifest.image("stock")["file"]).read_bytes()[:BODY])
     assert rom[0x8ecf:0x90ef] == original[0x8ecf:0x90ef]
     # Capture LCD data from the mode 2 renderer before the prompt byte.

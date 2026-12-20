@@ -244,8 +244,8 @@ confirm:
     ljmp 0x2b00
 tick:
     mov r6,#0
-    ; Stock delay unit is 2 ms at 12 MHz in 12T mode.
-    mov r7,#60
+    ; Bench F5A3 measured 15.02 s at 250 x 60. Double the delay per poll.
+    mov r7,#120
     lcall 0xe2e7
     djnz r1,wait_key
 decline:

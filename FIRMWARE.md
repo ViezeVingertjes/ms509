@@ -26,7 +26,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
 | [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
 | [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
-| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `35eeb8f9ce8cc77418c1e269c92386bd89f1c594523daf43b43aee89ffc33f6a` |
+| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `2d814ecf42567537928de78743b8949f5e88ffa06af6cd936b9288376b102b2f` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -47,7 +47,7 @@ Use 57,600 baud, 8 data bits, no parity, one stop bit and no flow control. The M
 
 The version request leaves the scanner at Home. It identifies the application build only. It cannot identify U12. Stock firmware and v1.1.0 do not support this query.
 
-The installers pace each query byte by 80 ms. A silent identification requires explicit confirmation of U12 and manual PC mode. The confirmation prompt runs for 250 calls of 60 stock delay units (about 120 ms per call at 12 MHz in 12T mode). The flasher allows 35 seconds after the prompt. Any other input is ignored while waiting for the decision. Only an explicit acceptance proceeds. LEFT at power-up remains a physical recovery path.
+The installers pace each query byte by 80 ms. A silent identification requires explicit confirmation of U12 and manual PC mode. The confirmation prompt runs for 250 calls of 120 stock delay units (about 120 ms per call based on the bench measurement). The flasher allows 35 seconds after the prompt. Any other input is ignored while waiting for the decision. Only an explicit acceptance proceeds. LEFT at power-up remains a physical recovery path.
 
 Fletcher-16 covers decoded code bytes 0x0000 through 0xEE67 inclusive. Both sums start at zero. Add each byte to the low sum, then the low sum to the high sum, reducing both modulo 255. The checksum excludes the 24 file padding bytes. After a silent checksum query both installers retry once before falling back to a build check. A mismatched checksum requires recovery. The checksum detects corruption and provides no authentication.
 
@@ -306,10 +306,10 @@ On 2026-12-20 the owner reported XRAM OK on the M45PE16 bench scanner. The 0xAE 
 - Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
 - ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.
 - Both installers ignore a stray 7B before 7A when the running build requires confirmation. Installing from v1.9.0 still accepts the original direct reply.
-- The emulator measured about 240 ms for a delay argument of 120 at the assumed 12 MHz in 12T mode. The prompt uses 60 instead. The regression test measures the stock routine and multiplies by the observed poll count. The owner must time the actual scanner before release.
+- On the bench, the F5A3 candidate declined after 15.02 seconds with no key pressed. ESC worked and returned to Home. The original calculation assumed the same timer rate as the 12T emulator. Candidate 7DDF doubles the delay operand at 0x0D4C from 60 to 120. The regression test compares emulated delay costs against the physical measurement. The estimated timeout is 30.03 seconds. Both hardware checks still require an actual decline in 28–32 seconds.
 - Reports now retain imported bytes when a subsequent serial capture appends to them. Offline page tests exercise the 2,000-row cap, full CSV and raw downloads, helper confirmation, cancellation and mismatch recovery.
 
 - A Linux browser install from v1.9.0 acknowledged all 954 blocks after two retries of block 1. The adapter returned as a replacement port and reported Down (6 bytes). The first checksum query was silent, then the version query reported v2.0.0. Both installers now retry a silent checksum and distinguish a version-only result from a verified install. With the scanner at Home, `python3 flash_linux.py --verify-installed 2.0.0` checks the installed build and checksum without issuing an update request.
-- A subsequent read-only check at Home returned build A0 and checksum F5A3, matching the test image. This verifies the image independently of the first restart query. The startup contrast test covers all 17 accepted levels, including the old default, and the invalid values on either side of both validation ranges.
+- A subsequent read-only check at Home returned build A0 and checksum F5A3, matching the earlier test image. This verifies that image independently of the first restart query. The startup contrast test covers all 17 accepted levels, including the old default, and the invalid values on either side of both validation ranges.
 - The flasher separates file verification from the scanner’s install result. File details now show the selected image’s full SHA-256, with a copy button and release link when available. Both pages group setup by action. Reports shows the one-slot and all-slot instructions once connected.
 - The [owner bench runner](firmware/README.md#one-command-owner-bench) checks both prompt paths, requires matching build and checksum after candidate installs, and leaves uncertain tests pending. It records reconnect branches and signature names. It cannot certify display behavior, create erased slots or approve a release.
