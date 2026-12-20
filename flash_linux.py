@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import time
+from typing import Callable
 
 from firmware.manifest import load
 
@@ -41,32 +42,120 @@ def prepare(image: dict) -> list[bytes]:
     return blocks
 
 
-def transfer(port, blocks, progress=lambda count: None):
-    def send(data):
-        require(port.write(data)==len(data), "short write")
-        port.flush()
+VERSIONS = {int(build): version for build, version in MANIFEST["legacyBuilds"].items()}
+VERSIONS.update({i["build"]: i["version"] for i in IMAGES.values() if i["build"] is not None})
+
+
+class Declined(RuntimeError):
+    pass
+
+
+class HandshakeError(RuntimeError):
+    pass
+
+
+def open_link(port):
+    import serial
+    return serial.Serial(str(port), 57600, timeout=.5, write_timeout=2, exclusive=True)
+
+
+def send(link, data):
+    require(link.write(data) == len(data), "Short serial write")
+    link.flush()
+
+
+def command(link, last):
+    # Home polls between keypad scans. Pace each byte, including the leading NUL.
+    for byte in b"\x00RMC-PC":
+        send(link, bytes([byte]))
+        time.sleep(.08)
+    send(link, last)
+
+
+def identify(link, *, strict=False) -> int | None:
+    command(link, b"?")
+    link.timeout = .44
+    reply = link.read(2)
+    if len(reply) == 1 and reply[0] >= 0x91 and (reply[0] in VERSIONS or reply[0] >= 0xA0):
+        return reply[0]
+    if strict and reply:
+        raise RuntimeError("Unexpected identification reply. Nothing was erased.")
+    return None
+
+
+def enter_pc_mode(link, on_prompt: Callable[[], None]) -> str:
+    command(link, b"\n")
+    prompted = False
+    deadline = time.monotonic() + 35
+    while (remaining := deadline - time.monotonic()) > 0:
+        link.timeout = remaining
+        reply = link.read(1)
+        if reply == b"\x7b":
+            time.sleep(.75)
+            require(not link.in_waiting, "Unexpected input before update. Nothing was erased.")
+            return "entered"
+        if reply == b"\x7c":
+            return "declined"
+        if reply == b"\x7a" and not prompted:
+            prompted = True
+            deadline = time.monotonic() + 35
+            on_prompt()
+        elif reply:
+            print("Ignoring unexpected PC mode reply", flush=True)
+    raise RuntimeError("No answer from the scanner. Nothing was erased.")
+
+
+def verify_restart(port_path: Path, image: dict) -> dict:
+    unknown = dict(build=None, sum=None, verified=None)
+    if image.get("build") is None:
+        return unknown
+    time.sleep(3.5)
+    with open_link(port_path) as link:
+        if image["checksum"]:
+            command(link, b"#")
+            link.timeout = 2.5
+            reply = link.read(5)
+            if reply:
+                require(len(reply) == 4 and reply[0] == reply[3], "Invalid checksum reply.")
+                checksum = int.from_bytes(reply[1:3], "big")
+                return dict(build=reply[0], sum=checksum,
+                            verified=reply[0] == image["build"] and checksum == image["sum"])
+            print("No checksum reply. Checking the build instead.")
+        for attempt in range(3):
+            if attempt:
+                time.sleep(1.2)
+            build = identify(link)
+            if build is not None:
+                # A matching build alone does not verify the installed bytes.
+                return dict(build=build, sum=None, verified=None if build == image["build"] else False)
+    return unknown
+
+
+def transfer(port, blocks, progress=lambda count: None, *, on_start=lambda: None):
     port.reset_input_buffer()
     for attempt in range(5):
         for _ in range(10):
-            send(b'\x55\xaaAutel')
+            send(port, b'\x55\xaaAutel')
             time.sleep(.06)
             if port.in_waiting:
                 break
         time.sleep(.1)
         reply=port.read(10)
         if reply.startswith((b'\x55\xaaDown',b'STDown')):
-            print("Download response confirmed",flush=True)
+            signature = "STDown" if reply.startswith(b"ST") else "Down"
+            print(f"Download signature confirmed ({signature}, {len(reply)} bytes)", flush=True)
+            on_start()
             break
         if reply:
-            raise RuntimeError("Unexpected download response")
+            raise HandshakeError("Unexpected download response")
     else:
-        raise RuntimeError("No download response, no data frames sent")
+        raise HandshakeError("No download response, no data frames sent")
     time.sleep(.5)
     port.reset_input_buffer()
     for i,block in enumerate(blocks):
         for retry in range(5):
             port.reset_input_buffer()
-            send(block)
+            send(port, block)
             time.sleep(.04)
             ack=port.read(5)
             if ack==b'\x55\xaaDON':
@@ -85,7 +174,7 @@ def transfer(port, blocks, progress=lambda count: None):
         if (i+1)%100==0 or i+1==len(blocks):
             print(i+1,"acknowledged",flush=True)
     for _ in range(3):
-        send(b'\x55\xaaEND')
+        send(port, b'\x55\xaaEND')
         time.sleep(.2)
     print("END sent three times")
 
@@ -127,17 +216,18 @@ def main():
         return
     root, port = adapter()
     print("Selected", port, "FTDI USB adapter. USB cannot verify the scanner model.")
-    print("MS509 M45PE16 only. Disconnect from the car. Hold LEFT on USB power-up.")
+    print("MS509 M45PE16 only. Disconnect from the car. Use Home or hold LEFT on USB power-up.")
     print("The update can erase the scanner. Keep USB connected until restart.")
     word = "LAB" if args.lab_image else "FLASH"
-    if input(f"If the scanner is in PC mode on USB only, type {word} to install: ") != word:
+    if input(f"If the scanner is on USB only, type {word} to install: ") != word:
         return
-    install(root, port, blocks)
+    result = install(root, port, blocks, image)
+    require(result["verified"] is not False, "Installation verification failed.")
 
 
-def install(root, port, blocks, progress=lambda count: None):
-    import serial
+def reset_adapter(root, port):
     require(adapter() == (root, port), "USB connection changed")
+    original = port.stat().st_ino
     bus, dev = [int((root / k).read_text()) for k in ("busnum", "devnum")]
     with open(f"/dev/bus/usb/{bus:03d}/{dev:03d}", "rb+", buffering=0) as usb:
         fcntl.ioctl(usb, 0x5514, 0)
@@ -146,9 +236,51 @@ def install(root, port, blocks, progress=lambda count: None):
             break
         time.sleep(.005)
     require(adapter() == (root, port), "USB port changed")
-    with serial.Serial(str(port), 57600, timeout=.45, write_timeout=2, exclusive=True) as link:
-        transfer(link, blocks, progress)
-    print("Wait for the scanner to restart and check its menu.")
+    print("Reconnect: original port" if port.stat().st_ino == original else "Reconnect: replacement port")
+
+
+def confirm_manual():
+    return input("No reply. The scanner may already be in PC mode (LEFT held), run stock firmware "
+                 "or v1.0/v1.1, or not be an MS509. Type YES to continue only if you confirmed "
+                 "the U12 chip. ") == "YES"
+
+
+def install(root, port, blocks, image, progress=lambda count: None, *,
+            status=lambda **event: None, confirm=confirm_manual):
+    def prompt():
+        print("Press ENTER on the scanner to start the update", flush=True)
+        status(phase="prompt")
+
+    require(adapter() == (root, port), "USB connection changed")
+    status(phase="identify")
+    with open_link(port) as link:
+        build = identify(link, strict=True)
+        if build is None:
+            require(confirm(), "Confirmation cancelled or expired. Nothing was erased.")
+            require(not link.in_waiting, "Unexpected input before update. Nothing was erased.")
+        else:
+            status(build=build)
+            if build in VERSIONS:
+                print(f"Read My Car v{VERSIONS[build]} running", flush=True)
+            else:
+                print("Scanner replied with an unknown build.", flush=True)
+            if enter_pc_mode(link, prompt) == "declined":
+                raise Declined("Declined on the scanner. Nothing was erased.")
+    status(phase="transfer")
+    reset_adapter(root, port)
+    with open_link(port) as link:
+        transfer(link, blocks, progress, on_start=lambda: status(programming=True))
+    status(phase="verify", build=None)
+    result = verify_restart(port, image)
+    if result["verified"] is True:
+        print(f"Verified: v{image['version']} installed")
+    elif result["verified"] is False:
+        print("Firmware mismatch. Reinstall or restore the original firmware.")
+    elif result["build"] in VERSIONS:
+        print(f"Read My Car v{VERSIONS[result['build']]} is running.")
+    else:
+        print("Wait for the scanner to restart and check its menu.")
+    return result
 
 
 if __name__ == "__main__":

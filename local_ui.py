@@ -7,7 +7,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from flash_linux import adapter, install, prepare, IMAGES
+from flash_linux import adapter, install, prepare, Declined, HandshakeError, IMAGES
 
 DOCS = Path(__file__).resolve().parent / "docs"
 
@@ -28,24 +28,37 @@ def create_server():
     device = identity()
     token = secrets.token_hex(24)
     lock = threading.Lock()
-    state = dict(phase="ready", count=0)
+    confirmed = threading.Event()
+    state = dict(phase="ready", count=0, needsConfirmation=False, programming=False,
+                 build=None, sum=None, verified=None, declined=False, handshake=False)
     files = {"": "index.html", "app.mjs": "app.mjs", "serial.mjs": "serial.mjs"}
-    files.update({key:key for key in ["versions.json","manifest.mjs","site.css","reports.html","reports.mjs","report-format.mjs"]})
+    files.update({key:key for key in ["versions.json","manifest.mjs","ui-state.mjs","site.css","reports.html","reports.mjs","report-format.mjs"]})
     files.update({entry["file"]: entry["file"] for entry in IMAGES.values()})
 
-    def progress(count):
-        state["count"] = count
+    def status(**event):
+        if event.get("phase") == "transfer" and identity() != device:
+            raise RuntimeError("USB connection changed. Restart the helper.")
+        with lock:
+            state.update(event)
+
+    def confirm():
+        status(needsConfirmation=True)
+        accepted = confirmed.wait(120)
+        status(needsConfirmation=False)
+        return accepted
 
     def run(image):
         try:
             blocks = prepare(IMAGES[image])
             if identity() != device:
                 raise RuntimeError("USB connection changed. Restart the helper.")
-            install(root, port, blocks, progress)
-            state["phase"] = "done"
+            result = install(root, port, blocks, IMAGES[image], lambda n: status(count=n),
+                             status=status, confirm=confirm)
+            status(phase="done", **result)
         except Exception as error:
             print("Transfer stopped:", error, flush=True)
-            state.update(phase="failed", message=str(error))
+            status(phase="failed", message=str(error), declined=isinstance(error, Declined),
+                   handshake=isinstance(error, HandshakeError), needsConfirmation=False)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -70,7 +83,9 @@ def create_server():
                 return self.send(404)
             key = self.path[len(prefix):].split("?")[0]
             if key == "progress":
-                return self.send(200, json.dumps(state).encode())
+                with lock:
+                    data = json.dumps(state).encode()
+                return self.send(200, data)
             if key not in files:
                 return self.send(404)
             data = (DOCS / files[key]).read_bytes()
@@ -85,14 +100,20 @@ def create_server():
         def do_POST(self):
             if (self.headers.get("Host") != host or self.headers.get("Origin") != origin
                     or self.headers.get("X-MS509-Confirm") != "M45PE16-PC-USB"
-                    or self.path not in [prefix + k for k in IMAGES]):
+                    or self.path not in [prefix + k for k in (*IMAGES, "confirm")]):
                 return self.send(403)
             with lock:
-                if state["phase"] != "ready":
-                    return self.send(409)
-                state["phase"] = "writing"
-                threading.Thread(target=run, args=(self.path[len(prefix):],), daemon=False).start()
-            self.send(202)
+                code = 409
+                if self.path == prefix + "confirm":
+                    if state["phase"] == "identify" and state["needsConfirmation"]:
+                        state["needsConfirmation"] = False
+                        confirmed.set()
+                        code = 202
+                elif state["phase"] == "ready":
+                    state["phase"] = "identify"
+                    threading.Thread(target=run, args=(self.path[len(prefix):],), daemon=False).start()
+                    code = 202
+            self.send(code)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     host = f"127.0.0.1:{server.server_port}"
@@ -102,7 +123,6 @@ def create_server():
 
 
 def launch():
-    import serial
     server, url, state = create_server()
     with server:
         server.timeout = 1
@@ -110,7 +130,7 @@ def launch():
         print("Keep this terminal open until the scanner restarts.", flush=True)
         webbrowser.open(url)
         deadline = time.monotonic() + 600
-        while state["phase"] == "writing" or time.monotonic() < deadline:
+        while state["phase"] not in ("ready", "done", "failed") or time.monotonic() < deadline:
             server.handle_request()
             if state["phase"] in ("failed", "done"):
                 deadline = min(deadline, time.monotonic() + 30)
