@@ -331,7 +331,7 @@ di 0x61 0x61""")
     return int(re.search(r"^0x61 (..) ", log, re.M)[1], 16)
 
 
-for setting in (0, 14, 15, 18, 30, 31, 32, 50, 51, 255):
+for setting in (0, 1, 2, 3, 14, *range(15, 32), 32, 50, 51, 254, 255):
     assert boot_contrast(new, setting) == (setting if 15 <= setting <= 31 else 31)
 print("LCD contrast defaults to 50% and preserves accepted settings")
 
