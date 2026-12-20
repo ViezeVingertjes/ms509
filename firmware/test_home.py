@@ -119,7 +119,39 @@ done:
         assert b"".join(rom[i:i+6] for i in glyphs) in data, (line, data.hex())
 
 
+def test_checksum_reply(rom):
+    from build import fletcher16
+    expected = fletcher16(rom[:BODY])
+    # Keep code memory intact for the checksum, including every UART byte.
+    # Inject each received byte into ACC just after the stock SBUF read.
+    script = """set mem sfr 0x81 125
+fill xram 0 0xfff 0
+fill iram 0 0x7c 0
+set mem xram 0x5bb 127
+set mem xram 0xbf00 127
+break 0x2e0f
+break 0xc90a
+break 0xee54
+"""
+    for value in b"\x00RMC-PC#":
+        script += f"""set mem sfr 0x98 0x51
+pc 0xc92a
+step 1000
+set mem sfr 0xe0 {value}
+step 1500000
+"""
+    script += "di 7 7\nset mem bits 0x99 1\nstep 100\n"*4 + "state"
+    log = simulate(rom, script)
+    reply = bytes(int(b,16) for b in re.findall(r"^0x07 ([a-f0-9]{2}) ", log, re.M))
+    assert reply == bytes([160, expected >> 8, expected & 255, 160]), (reply,expected,log[-600:])
+    clocks = int(re.search(r"Total time since last reset=.*\((\d+) clks\)",log)[1])
+    assert clocks < 2000000*12
+    print("Checksum reply including token:", clocks//12, "machine cycles")
+
 if __name__ == "__main__":
+    old = transform((DOCS / manifest.image("1.9.0")["file"]).read_bytes()[:BODY])
+    assert session(old, b"RMC-PC#")[0] == b""
+    test_checksum_reply(candidate())
     test_prompt(candidate())
     test_home(candidate())
     test_cached_family(candidate())

@@ -67,3 +67,16 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(app[address:address+5], b'2.0.0')
         self.assertEqual(app[0x2CE6], 0xA0)
         self.assertIn(entry['date'].encode(), app[0xC3BF:0xC42F])
+
+    def test_manifest_sum(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'firmware'))
+        from build import decode, fletcher16
+        self.assertEqual(fletcher16(b'abcde'), 0xC8F0)
+        self.assertEqual(fletcher16(b'abcdef'), 0x2057)
+        for entry in manifest.load()['images']:
+            if entry['checksum']:
+                app = decode((ROOT / 'docs' / entry['file']).read_bytes())
+                self.assertEqual(fletcher16(app), entry['sum'])
+            else:
+                self.assertIsNone(entry['sum'])

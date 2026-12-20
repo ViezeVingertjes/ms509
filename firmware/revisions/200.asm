@@ -193,13 +193,12 @@ leave_home:
     ret
 mismatch:
     ; A contains incoming byte XOR expected token byte.
-    cjne r6,#0x52,query
+    cjne r6,#0x52,dispatch_query
     mov a,#1
     movx @dptr,a
     ret
-query:
-    lcall 0x2cdf
-    ljmp 0x2e25
+dispatch_query:
+    ljmp query
 
 ; Use the stock mode 2 line renderer directly. Never intercept 8FC7:
 ; the stock updater also returns through it after a restore or ESC.
@@ -333,3 +332,43 @@ store_tag:
     movx @dptr,a
     clr a
     ret
+; Fletcher-16 over every decoded application byte. End-around carry
+; reduces modulo 255, with 0xff normalized to the canonical zero.
+.org 0x0d88
+query:
+    cjne r5,#6,identify
+    cjne r6,#0x23,identify
+    mov dptr,#0
+    mov r3,#0
+    mov r4,#0
+sum_loop:
+    clr a
+    movc a,@a+dptr
+    add a,r3
+    addc a,#0
+    cjne a,#255,low
+    clr a
+low:
+    mov r3,a
+    add a,r4
+    addc a,#0
+    cjne a,#255,high
+    clr a
+high:
+    mov r4,a
+    inc dptr
+    mov a,dph
+    cjne a,#0xee,sum_loop
+    mov a,dpl
+    cjne a,#0x68,sum_loop
+    lcall 0x2ce5
+    mov r7,0x04
+    lcall 0xee54
+    mov r7,0x03
+    lcall 0xee54
+    lcall 0x2ce5
+    mov dptr,#x_home_state
+    ljmp 0x2e25
+identify:
+    lcall 0x2cdf
+    ljmp 0x2e25
