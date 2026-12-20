@@ -139,8 +139,15 @@
     {"host": "00524d432d504323", "device": "a11234a1", "delay_ms": 0}
    ],
    "expect": "ok", "log": []},
+  {"name": "Slow boot checksum retry", "image": "2.0.0", "phase": "verify", "verified": true, "build": 160,
+   "steps": [
+    {"host": "00524d432d504323", "device": "", "delay_ms": 0},
+    {"host": "00524d432d504323", "device": "a01234a0", "delay_ms": 1100}
+   ],
+   "expect": "ok", "log": []},
   {"name": "Version fallback", "image": "1.9.0", "phase": "verify", "verified": null, "build": 160,
    "steps": [
+    {"host": "00524d432d504323", "device": "", "delay_ms": 0},
     {"host": "00524d432d504323", "device": "", "delay_ms": 0},
     {"host": "00524d432d50433f", "device": "a0", "delay_ms": 0}
    ],

@@ -342,6 +342,19 @@ class ProtocolTests(unittest.TestCase):
                                   confirm=Mock(side_effect=AssertionError))
                 reset.assert_not_called()
 
+    def test_read_only_installed_check(self):
+        image = flash.IMAGES["2.0.0"]
+        reply = f"a0{image['sum']:04x}a0"
+        link = FakeSerial([dict(host="00524d432d504323", device=reply, delay_ms=0)])
+        with patch("sys.argv", ["flash_linux.py", "--verify-installed", "2.0.0"]), \
+             patch.object(flash, "time", link), patch.object(flash, "identity", return_value="fake"), \
+             patch.object(flash, "adapter", return_value=("fake", "fake")), \
+             patch.object(flash, "open_link", return_value=nullcontext(link)), \
+             patch.object(flash, "install", side_effect=AssertionError), redirect_stdout(io.StringIO()) as out:
+            flash.main()
+        self.assertIn("Verified: v2.0.0 installed", out.getvalue())
+        self.assertEqual(link.writes, [b"\x00RMC-PC#"])
+
     def test_invalid_checksum_cannot_fall_back_to_version(self):
         for data in ("a01234", "a01234a1", "a01234a000"):
             link = FakeSerial([dict(host="00524d432d504323", device=data, delay_ms=0)])

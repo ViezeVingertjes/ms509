@@ -400,9 +400,14 @@ async function samePort(port){
 }
 
 export async function checksumAfterRestart(port,log,sleep=wait,now=()=>performance.now()){
- await sleep(3500)
- if(!await samePort(port))throw Error('Cannot confirm scanner port after restart.')
- return session(port,null,()=>{},sleep,now,log,'checksum')
+ for(const pause of [3500,1200]){
+  await sleep(pause)
+  if(!await samePort(port))throw Error('Cannot confirm scanner port after restart.')
+  const reply=await session(port,null,()=>{},sleep,now,log,'checksum')
+  if(reply)return reply
+  if(pause===3500)log('Scanner still silent. Retrying checksum.')
+ }
+ return null
 }
 
 function versionFor(manifest,build){

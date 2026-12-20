@@ -124,14 +124,19 @@ def verify_restart(port_path: Path, image: dict, *, check=None) -> dict:
     with open_link(port_path) as link:
         check()
         if image["checksum"]:
-            command(link, b"#")
-            link.timeout = 2.5
-            reply = link.read(5)
-            if reply:
-                require(len(reply) == 4 and reply[0] == reply[3], "Invalid checksum reply.")
-                checksum = int.from_bytes(reply[1:3], "big")
-                return dict(build=reply[0], sum=checksum,
-                            verified=reply[0] == image["build"] and checksum == image["sum"])
+            for attempt in range(2):
+                if attempt:
+                    print("Scanner still silent. Retrying checksum.")
+                    time.sleep(1.2)
+                    check()
+                command(link, b"#")
+                link.timeout = 2.5
+                reply = link.read(5)
+                if reply:
+                    require(len(reply) == 4 and reply[0] == reply[3], "Invalid checksum reply.")
+                    checksum = int.from_bytes(reply[1:3], "big")
+                    return dict(build=reply[0], sum=checksum,
+                                verified=reply[0] == image["build"] and checksum == image["sum"])
             print("No checksum reply. Checking the build instead.")
         for attempt in range(3):
             if attempt:
@@ -228,11 +233,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     versions = parser.add_mutually_exclusive_group()
     versions.add_argument("--version", choices=list(IMAGES), help=f"select firmware (default {DEFAULT})")
+    versions.add_argument("--verify-installed", choices=[k for k,i in IMAGES.items() if i["checksum"]],
+                          help="read the checksum at Home without entering PC mode")
     versions.add_argument("--lab-image", type=Path, help="local lab build listed in LAB.json")
     versions.add_argument("--stock", action="store_true", help="restore the original application")
     parser.add_argument("--check", action="store_true", help="verify files without opening USB")
     parser.add_argument("--browser", action="store_true", help="open a local browser window")
     args = parser.parse_args()
+    if args.verify_installed:
+        if args.browser or args.check:
+            parser.error("Use --verify-installed by itself")
+        image = IMAGES[args.verify_installed]
+        prepare(image)
+        root, port = adapter()
+        result = verify_restart(port, image, check=bind_adapter(root, port))
+        require(result["sum"] is not None, "No checksum reply. Leave the scanner at Home and retry.")
+        print(f"Build {result['build']:02X}, checksum {result['sum']:04X}")
+        require(result["verified"], f"Expected build {image['build']:02X}, checksum {image['sum']:04X}.")
+        print(f"Verified: v{image['version']} installed")
+        return
     if args.browser:
         require(not args.check and not args.lab_image and not args.stock and not args.version, "Use --browser by itself")
         from local_ui import launch
@@ -318,6 +337,9 @@ def install(root, port, blocks, image, progress=lambda count: None, *,
         print(f"Verified: v{image['version']} installed")
     elif result["verified"] is False:
         print("Firmware mismatch. Reinstall or restore the original firmware.")
+    elif image.get("checksum"):
+        print("Checksum unavailable. Leave the scanner at Home and run")
+        print(f"python3 flash_linux.py --verify-installed {image['version']}")
     elif result["build"] in VERSIONS:
         print(f"Read My Car v{VERSIONS[result['build']]} is running.")
     else:

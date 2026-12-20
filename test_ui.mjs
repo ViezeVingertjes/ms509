@@ -34,3 +34,6 @@ const entering={...identifying,build:160}
 assert.equal(helperDeadline(identifying,entering,20000,1000),41000)
 assert.equal(helperDeadline(entering,{...entering,phase:'prompt'},41000,35000),75000)
 console.log('Flasher status, helper deadlines and recovery passed')
+assert.match(installResult({verified:null,build:160},manifest,{checksum:true}),/Checksum unavailable/)
+assert.doesNotMatch(installResult({verified:null,build:160},manifest,{checksum:true}),/disconnect/i)
+assert.match(installResult({},manifest,{checksum:true}),/Checksum unavailable/)

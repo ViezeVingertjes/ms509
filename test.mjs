@@ -167,6 +167,7 @@ for(const [response,error] of [['7b',/No answer/],['7a7c',/Declined on the scann
 for(const reply of ['9e','a1']){
  const {port,sleep,now,log,check}=fixture({phase:'verify',steps:[
   {host:'00524d432d504323',device:'',delay_ms:0},
+  {host:'00524d432d504323',device:'',delay_ms:0},
   {host:'00524d432d50433f',device:reply,delay_ms:0}
  ],log:[]})
  navigator.serial.getPorts=async()=>[port]

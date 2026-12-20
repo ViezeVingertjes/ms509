@@ -34,10 +34,14 @@ export function runningText(build,manifest){
  return version?'Read My Car v'+version+' running':'Scanner replied with an unknown build.'
 }
 
-export function installResult({verified,build,version},manifest){
+export function installResult({verified,build,version},manifest,image){
  if(verified===false)throw Error('Firmware mismatch. The installed build or checksum does not match the selected image.')
  version??=versionOf(build,manifest)
  if(verified&&version)return 'Verified: v'+version+' installed'
+ if(image?.checksum){
+  const reported=version?'Read My Car v'+version+' is running. ':''
+  return reported+'Checksum unavailable. Leave the scanner at Home and check again.'
+ }
  if(version)return 'Read My Car v'+version+' is running. You can disconnect USB.'
  return 'All 954 blocks acknowledged. Wait for the scanner to restart and check its menu.'
 }

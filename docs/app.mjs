@@ -227,7 +227,7 @@ button.onclick=async()=>{
     reported=await verifyRestart(active,entry,log,manifest)
    }
   }
-  const message=installResult(reported,manifest)
+  const message=installResult(reported,manifest,entry)
   log(message)
   el('phase').textContent='Transfer complete'
   status(message)
