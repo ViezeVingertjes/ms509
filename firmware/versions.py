@@ -7,6 +7,7 @@ from hashlib import sha256
 import subprocess
 import sys
 import manifest
+import repack
 from recovery import STUB_RANGES
 from checks import check_overlay
 
@@ -35,6 +36,10 @@ def images():
             if revision == "2.0.0":
                 source += (ROOT / "xram.inc").read_text()
             patch = assemble_source(source + path.read_text())
+            if revision == "2.0.0":
+                packed = repack.mode06(app)
+                require(not packed.keys() & patch.keys(), "Mode 06 collision")
+                patch.update(packed)
             require(not used.intersection(patch), "Overlapping revision patches")
             allowed = REGIONS[revision]
             for address, value in patch.items():
@@ -61,7 +66,10 @@ def images():
 
 # End-exclusive bounds. The former 20-glyph bitmap ends at 39d2.
 REGIONS = {
-    "2.0.0": [*STUB_RANGES],
+    "2.0.0": [
+        *STUB_RANGES, *repack.REGIONS, repack.FREE,
+        (0x968, 0x96B), (0x2A79, 0x2A7C), (0x5128, 0x512B), (0xAC60, 0xAC63),
+    ],
     "1.7.1": [
         (0x859, 0x85D),
         (0x2982, 0x2985),
@@ -118,6 +126,7 @@ def verify():
     write_images()
     run("firmware/test_versions.py")
     run("firmware/test_lab.py")
+    run("firmware/test_playback.py")
     run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py",
         "firmware/test_repack.py", "firmware/test_recovery.py")
     for entry in manifest.load()["images"]:

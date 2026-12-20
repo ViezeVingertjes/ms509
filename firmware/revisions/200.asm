@@ -93,3 +93,67 @@ recovery_default:
 recovery_valid:
     ret
 ; End of recovery stub
+.area PLAYBACK (ABS,CODE)
+; The lookup returns a pointer. Give corrupt indices the same "--"
+; pointer as the sensor formatter. Leave both row strides to the packer.
+.org 0x2a79
+    ljmp bounded_row
+.org 0x0968
+    ljmp next_char
+.org 0xac60
+    ljmp playback_field
+.org 0x5128
+    ljmp playback_detail
+
+.org 0x0df0
+bounded_row:
+    cjne a,#192,row_limit
+row_limit:
+    jnc missing_row
+    cjne a,#168,row_kind
+row_kind:
+    jc packed_row
+    ljmp 0x2a7e
+packed_row:
+    ljmp 0x2a8d
+missing_row:
+    ljmp 0x2b46
+
+; The stock field formatter terminates the 18-column line at 0288
+; (AD8F). Never read or copy another character once it is full.
+next_char:
+    inc r7
+    cjne r7,#18,more_chars
+    inc dptr
+    clr a
+    movx @dptr,a
+    ljmp 0xcb3f
+more_chars:
+    ljmp 0x0955
+
+; AC45 walks earlier descriptors to compute the byte offset of the
+; requested field. Once one is invalid, later offsets are unknown too.
+playback_field:
+    lcall 0x3f97
+    cjne r2,#0x2b,real_field
+    cjne r1,#0x4d,real_field
+    mov dptr,#0x0276
+    mov a,#45
+    movx @dptr,a
+    inc dptr
+    movx @dptr,a
+    inc dptr
+    clr a
+    movx @dptr,a
+    ret
+real_field:
+    ljmp 0xac63
+
+; ENTER must not reinterpret the missing-reading string as a label ID.
+playback_detail:
+    lcall 0x3f71
+    cjne r2,#0x2b,real_detail
+    cjne r1,#0x4d,real_detail
+    ljmp 0x504d
+real_detail:
+    ljmp 0x512b
