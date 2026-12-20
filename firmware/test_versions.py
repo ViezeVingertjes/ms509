@@ -432,6 +432,10 @@ if __name__ == "__main__":
         if entry["batch"]:
             slot_guards(rom)
             packet = usb(rom)
+            if version == "2.0.0":
+                fixture = DOCS.parent / "test" / "fixtures" / "export-populated.bin"
+                fixture.parent.mkdir(parents=True, exist_ok=True)
+                fixture.write_bytes(packet)
             legacy = usb(rom, False)
             assert packet.count(b"\x07\x07") == 3
             assert packet.count(b"\x1fBD") == 4

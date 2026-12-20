@@ -1,5 +1,5 @@
 // MS509 print routines EAB7 (levels), E623 (fields) and EDCB (end).
-const clean=s=>s.replace(/[\x00-\x08\x0b-\x1f]/g,'').replaceAll('#',' ').trim()
+const clean=s=>s.replace(/[\x00-\x08\x0b-\x1f\x81\x8d\x8f\x90\x9d]/g,'').replaceAll('#',' ').trim()
 function field(line){
  const code=line.match(/^([PBCU][0-9A-F]{4})\s+(.+)$/)
  if(code)return [code[1],code[2]]
@@ -40,15 +40,24 @@ function blocks(chunk){
  }).filter(block=>block.lines.length)
 }
 
+export function findSlotStart(bytes,from){
+ for(let i=from;i<=from+16&&i+2<bytes.length;i++){
+   if(bytes[i]===7&&bytes[i+1]===7)break
+   if(bytes[i]===29&&bytes[i+1]===82&&bytes[i+2]>=49&&bytes[i+2]<=51)return i
+ }
+ return -1
+}
+
 export function parse(bytes){
  const wire=new TextDecoder('windows-1252').decode(bytes).replaceAll('‚','°')
  const rows=[], groups=[], text=[]
- let count=0, lastSlot=0
+ let count=0,lastSlot=0,from=0
  for(const raw of wire.split('\x07\x07')){
-   // A physical MS509 can send NUL padding before the first slot.
-   // Keep the original capture untouched for raw download.
-   const chunk=raw.replace(/^\x00+(?=\x1dR[123])/,'')
-   const slot=Number(chunk.match(/^\x1dR([123])/)?.[1]||0)
+   // Windows-1252 is single-byte. Keep offsets aligned with the raw download.
+   const start=findSlotStart(bytes,from)
+   const slot=start<0?0:bytes[start+2]-48
+   const chunk=slot?raw.slice(start-from):raw
+   from+=raw.length+2
    const parts=blocks(slot?chunk.slice(3):chunk)
    if(!parts.length)continue
    lastSlot=slot
@@ -100,11 +109,12 @@ export function parse(bytes){
 const standard=['Report','Module','Section','Group','Field','Value','Unit','Min','Max','Status']
 export function csv(rows){
  const columns=rows.some(row=>row.slot)?[...standard,'Slot','Frame','Descriptor']:standard
- const quote=v=>{
-   const s=String(v)
-   const guard=/^\s*[=+@-]/.test(s)&&!/^[-+]\d+(\.\d+)?$/.test(s)
-   return '"'+(guard?"'":'')+s.replaceAll('"','""')+'"'
- }
  return [columns,...rows.map(row=>columns.map(c=>row[c==='Field'?'name':c.toLowerCase()]??''))]
-   .map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n'
+   .map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'
+}
+
+export function csvCell(value){
+ const s=String(value)
+ const guard=/^\s*[=+@-]/.test(s)&&!/^[-+]\d+([.,]\d+)?$/.test(s)
+ return '"'+(guard?"'":'')+s.replaceAll('"','""')+'"'
 }

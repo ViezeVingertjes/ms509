@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {parse,csv} from './docs/report-format.mjs'
+import {readFileSync} from 'node:fs'
+import {parse,csv,csvCell,findSlotStart} from './docs/report-format.mjs'
 const input=Buffer.from('\r\n\b\b1Live#Data\r\n\b\b2RPM \t810\r\n\b\b2RPM \t920\r\n\x07\x07')
 for(let n=0;n<input.length;n++)assert.equal(parse(input.subarray(0,n)).complete,false)
 const report=parse(input)
@@ -33,4 +34,37 @@ assert.equal(empty.complete,true)
 assert.deepEqual(empty.rows.map(row=>row.slot),[1,2,3])
 assert.equal(empty.groups.length,0)
 assert.equal(slots[0],0)
-console.log('Report format checks passed')
+
+for(const noise of ['\r\n','\xff','\0\xff\r\n']){
+ const raw=Buffer.from(noise+'\x1dR1\b\b1First\x07\x07'+noise+'\x1dR2\b\b1Second\x07\x07','latin1')
+ const parsed=parse(raw)
+ assert.deepEqual(parsed.rows.map(r=>[r.slot,r.value]),[[1,'First'],[2,'Second']])
+ assert.equal(findSlotStart(raw,raw.indexOf(7)+2),raw.lastIndexOf(29))
+}
+assert.equal(findSlotStart(Buffer.from(' '.repeat(16)+'\x1dR3'),0),16)
+assert.equal(findSlotStart(Buffer.from(' '.repeat(17)+'\x1dR3'),0),-1)
+assert.equal(findSlotStart(Buffer.from('\x1dR4'),0),-1)
+assert.equal(csvCell('-3,0'),'"-3,0"')
+assert.equal(csvCell('+12.5'),'"+12.5"')
+assert.equal(csvCell('=1+1'),'"\'=1+1"')
+assert.equal(csvCell(' -2+1'),'"\' -2+1"')
+assert.equal(parse(Buffer.from('\b\b1A\x81\x8d\x8f\x90\x9dB','latin1')).rows[0].value,'AB')
+
+const capture=readFileSync(new URL('./test/fixtures/export-populated.bin',import.meta.url))
+const populated=parse(capture)
+assert.equal(populated.complete,true)
+const {slot,frame,descriptor,value,unit}=populated.rows[4]
+assert.deepEqual([slot,frame,descriptor,value,unit],[3,2,19,'1234','/min'])
+
+let seed=509
+function randomByte(){
+ seed=(Math.imul(seed,1664525)+1013904223)>>>0
+ return seed>>>24
+}
+for(let i=0;i<5000;i++)parse(Uint8Array.from({length:randomByte()},randomByte))
+const large=Buffer.alloc(1024*1024,'\b\b2RPM(/min)  810\r\n')
+const start=performance.now()
+assert.ok(parse(large).rows.length>50000)
+const duration=performance.now()-start
+assert.ok(duration<1000,'1 MiB report took '+duration+' ms')
+console.log('Report format checks passed in '+Math.round(duration)+' ms for 1 MiB')
