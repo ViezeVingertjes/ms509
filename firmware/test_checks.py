@@ -114,3 +114,14 @@ class CheckTests(unittest.TestCase):
         for lo, hi in gaps:
             self.assertFalse(any(app[lo:hi]))
             self.assertTrue(all(hi <= a or b <= lo for a, b in blocked))
+
+    def test_xram_names(self):
+        import re
+        text = Path(__file__).with_name("xram.inc").read_text()
+        rows = re.findall(r"^(x_\w+)\s*=\s*(0x[\da-f]+)", text, re.M)
+        names = {name: int(address, 16) for name, address in rows}
+        self.assertEqual(len(names), len(rows))
+        self.assertEqual(len(names), len(set(names.values())))
+        self.assertEqual(set(names.values()), set(range(0x600, 0x61E)))
+        self.assertTrue({"x_home_state", "x_export_flag", "x_saved_family"} <= names.keys())
+        self.assertFalse(checks.xram_references(STOCK, min(names.values()), max(names.values())+1, checks.starts(STOCK)))
