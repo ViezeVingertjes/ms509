@@ -1,4 +1,4 @@
-import {verify} from './manifest.mjs?rev=24'
+import {verify} from './manifest.mjs?rev=25'
 export function frame(bytes,i){
  const addr=i*64, body=bytes.slice(addr,addr+64)
  if(!Number.isInteger(i)||i<0||body.length!==64)throw Error('Invalid block')

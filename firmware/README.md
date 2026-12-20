@@ -38,7 +38,7 @@ Run from the repository root with SDCC, GNU objcopy, ucsim_51 and Node.js 22 or 
 python3 firmware/versions.py
 python3 firmware/test_build.py
 python3 firmware/test_versions.py
-for v in 1.7.0 1.7.1 1.8.0 1.9.0; do python3 test_discovery.py "$v" || exit 1; done
+for v in 1.7.0 1.7.1 1.8.0 1.9.0 2.0.0; do python3 test_discovery.py "$v" || exit 1; done
 node test.mjs
 node test_reports.mjs
 python3 flash_linux.py --version 1.9.0 --check
@@ -63,7 +63,7 @@ The stock XRAM scan checks direct DPTR loads and paged MOVX instructions immedia
 
 The original gaps total only 33 bytes. For the 2.0.0 candidate, the 70 Mode 06 rows (including the sentinel) share conversion constants. This frees 0x0CD0–0x0E4A for the Home and playback changes. The emulator compares both readers with the original on every row. The early LEFT stub uses three unused cases in the generic copy routine. The three callers select the unchanged XRAM-to-XRAM case. The recovery tests guard this assumption.
 
-## Verify the candidate
+## Verify the release
 
 Use SDCC 4.5.0, uCsim 0.8.15, GNU binutils, Python 3.10 or later and Node 22 or later. Set `MS509_UCSIM=s51` when the emulator uses that name. From a Git checkout with the tools on PATH run
 
@@ -76,7 +76,7 @@ python3 test_flash_linux.py
 
 The verify command rebuilds every version, compares published bytes, runs the emulator suites and regenerates the populated report fixture. The remaining suites exercise fake transports and report parsing. These commands do not connect to a scanner. Use `python3 firmware/sums.py` to print the checked file hashes.
 
-After an intentional change to the test candidate, `python3 firmware/versions.py --write-manifest` writes its image and refreshes its SHA-256 and Fletcher-16. Update the hash table in FIRMWARE.md and repeat verification. The builder refuses to update a stable candidate.
+For a test candidate only, `python3 firmware/versions.py --write-manifest` writes its image and refreshes its SHA-256 and Fletcher-16. Update the hash table in FIRMWARE.md and repeat verification. The builder refuses to update a stable candidate.
 
 ## Owner lab sequence
 
@@ -84,7 +84,7 @@ Use only a confirmed M45PE16 scanner disconnected from the vehicle. Neither lab 
 
 1. Build with `python3 firmware/lab.py xram`. The 0xAE lab image replaces Export slots with an external RAM probe. Single-slot printing is disabled while its code area is borrowed. The lab-only Linux option requires a matching entry in firmware/out/lab/LAB.json and the word LAB. Connect Reports at 57600 before choosing Export slots. Wait for the result, photograph the LCD and save all 16 raw bytes. Each byte covers a 64-byte block starting at 0x0400 in ascending order. Zero means pass. One means failure. The probe tests aliases and restores original memory. Reinstall v1.9.0. Confirm the RAM map before proceeding.
 2. Only after the RAM check passes, build with `python3 firmware/lab.py stub`. The 0xAF image contains v1.9.0 with the early LEFT route. Check normal boot, LEFT at power-up, stock restore and v1.9.0 reinstall.
-3. Only after the stub checks pass, test the full candidate locally. Keep 1.9.0 as default until the complete bench run passes. Record both download signatures and the original or replacement port branch for each transfer.
+3. Only after the stub checks pass, test the full candidate locally. Record both download signatures and the original or replacement port branch for each transfer.
 
 ## One-command owner bench
 
@@ -92,7 +92,6 @@ After the probe and stub stages pass and the browser has installed the test cand
 
 - Check the display and return to Home. Follow the ESC and hands-off prompts. The cancellation checks never issue a program handshake. A timeout counts only when the scanner declines in 28–32 seconds and returns to Home.
 - In the private browser page select the same adapter twice, once for USB and once for serial. Follow the prompts on that page. If the default browser does not support Web Serial, open the printed private link in Chrome or Edge.
-- For A0 / F5A3 or 7DDF, the runner offers an upgrade to A0 / F485. Type FLASH when ready and press ENTER on the scanner within 15 seconds. The runner verifies the new checksum before starting fresh checks. Confirm the startup version is centered and the divider leaves a gap before 8/8.
-- A full run after the display update writes four images. It reinstalls v2 from Home in the browser and on Linux, restores stock through LEFT recovery, then reinstalls v2 from PC mode. Approve only the intended action. For LEFT tests, reconnect to the same USB socket. Confirm PC mode on the display before typing YES. Do not disconnect or close the tab during programming.
+- A full run writes four images. It reinstalls v2 from Home in the browser and on Linux, restores stock through LEFT recovery, then reinstalls v2 from PC mode. Approve only the intended action. For LEFT tests, reconnect to the same USB socket. Confirm PC mode on the display before typing YES. Do not disconnect or close the tab during programming.
 - For playback, report only what you see. Leave unavailable tests pending with `s`. Never erase a slot for this test. For Export, wait for the listening message before selecting Export slots. The runner parses the three slots using the Reports code. It needs both populated and empty slots for a complete review. Check the preview and CSV in the browser. Downloaded reports may include a VIN.
 - The private results folder under `firmware/out/bench/` holds an image-specific results.json and a log per invocation. Rerunning the command skips completed stages. If a write may have started, the runner locks out further stages until manual review. Save the evidence before troubleshooting. The runner does not publish or promote firmware.

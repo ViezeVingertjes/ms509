@@ -1,9 +1,9 @@
 {
-  "rev": 24,
+  "rev": 25,
   "images": [
     {
       "id": "2.0.0",
-      "label": "Read My Car v2.0.0 (test)",
+      "label": "Read My Car v2.0.0",
       "file": "Read-My-Car-MS509-M45PE16-v2.0.0.bin",
       "version": "2.0.0",
       "sha256": "4aa809f4fce7160407ac50cda9e8231eacb6105072f538bb31ff3741ebedc900",
@@ -13,9 +13,10 @@
       "confirm": true,
       "checksum": true,
       "sum": 62597,
-      "status": "test",
-      "default": false,
-      "details": "Adds scanner confirmation, early recovery and checksum verification."
+      "status": "stable",
+      "default": true,
+      "details": "Adds scanner confirmation, early recovery and checksum verification.",
+      "release": "v2.0.0"
     },
     {
       "id": "1.9.0",
@@ -30,7 +31,7 @@
       "checksum": false,
       "sum": null,
       "status": "stable",
-      "default": true,
+      "default": false,
       "details": "Export all three recording slots in one go.",
       "release": "v1.9.0"
     },

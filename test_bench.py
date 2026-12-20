@@ -68,6 +68,14 @@ class BenchTests(unittest.TestCase):
             with self.assertRaises(flash.FlashError):
                 bench.verify(("root","port",lambda: None))
 
+    def test_stable_release_never_offers_candidate_upgrade(self):
+        old = dict(build=160, sum=0x7DDF, verified=False)
+        with patch.object(flash, "verify_restart", return_value=old), patch.object(bench, "program") as program:
+            with self.assertRaises(flash.FlashError):
+                bench.verify(("root","port",lambda:None), Mock(data={"passed":{}}))
+            program.assert_not_called()
+
+    @patch.dict(bench.V2, status="test")
     def test_candidate_upgrade(self):
         for checksum in (0xF5A3, 0x7DDF):
             with self.subTest(checksum=checksum):
@@ -95,6 +103,7 @@ class BenchTests(unittest.TestCase):
                 bench.verify(connection, record)
             program.assert_called_once()
 
+    @patch.dict(bench.V2, status="test")
     def test_timer_upgrade_refuses_other_images_silence_and_cancellation(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(bench,"program") as program:
             record = bench.Record(Path(tmp))

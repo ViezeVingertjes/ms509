@@ -191,7 +191,7 @@ Static observations from the decoded M45PE16 v1.7.0 application. Addresses are h
 
 ## Firmware versions
 
-All images target the M45PE16 MS509. The changes are cumulative. The flasher selects v1.9.0 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators. Populated recordings and vehicle diagnostics still need hardware verification.
+All images target the M45PE16 MS509. The changes are cumulative. The flasher selects v2.0.0 by default. A physical MS509 installed and booted v1.9.0. Its first 169-byte Export slots capture included one leading NUL, three slot headers, three no-data messages and three terminators.
 
 ### v1.7.1
 
@@ -233,9 +233,9 @@ Every observed reset used a replacement port and returned `Down` (6 bytes). The 
 
 The v1.7.0 tag predates the published sources. Reproduce that image with the current base builder. The v1.7.1, v1.8.0 and v1.9.0 images build cumulatively. All four must match their published files byte for byte.
 
-The 2.0.0 candidate is for offline validation until the owner completes the staged bench checks. Its manifest status is test and the default remains 1.9.0. A simulated reset with LEFT released matches the first 200,000 v1.9.0 instructions after excluding the lab stub. With LEFT held, both the stub and candidate reach 0x970C even with noncritical overlays poisoned. The updater still uses the protected display and language paths listed below. No STC programmer recovery is assumed.
+A simulated reset with LEFT released matches the first 200,000 v1.9.0 instructions after excluding the lab stub. With LEFT held, both the stub and candidate reach 0x970C even with noncritical overlays poisoned. The updater still uses the protected display and language paths listed below. No STC programmer recovery is assumed.
 
-The checksum test injects UART input without altering the measured ROM. It checks all four output bytes and a limit of 2,000,000 machine cycles. A scan found no direct watchdog writes to SFR 0xE1 or 0xC1. The emulator checks stack headroom under Timer 1, all 256 descriptor indices, damaged slots, prompt decisions, LCD glyphs, cached protocol, tagged export, legacy printing and both Mode 06 readers. Clock timing, repeatability of USB reconnection and vehicle operation still need hardware checks.
+The checksum test injects UART input without altering the measured ROM. It checks all four output bytes and a limit of 2,000,000 machine cycles. A scan found no direct watchdog writes to SFR 0xE1 or 0xC1. The emulator checks stack headroom under Timer 1, all 256 descriptor indices, damaged slots, prompt decisions, LCD glyphs, cached protocol, tagged export, legacy printing and both Mode 06 readers. These simulations do not establish vehicle compatibility.
 
 - Home moves the token index out of the text buffer, resynchronizes after a repeated R and suspends the cached protocol family to suppress K-line traffic.
 - Playback substitutes missing readings for invalid descriptors and bounds label copies. Export rejects damaged slot metadata. Tagged export uses its own flag so a menu cursor cannot change legacy print framing.
@@ -307,7 +307,7 @@ On 2026-12-20 the owner reported XRAM OK on the M45PE16 bench scanner. The 0xAE 
 - Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
 - ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.
 - Both installers ignore a stray 7B before 7A when the running build requires confirmation. Installing from v1.9.0 still accepts the original direct reply.
-- Candidate F485 keeps the timer fix and centers the startup version under Read My Car by skipping three spaces. The menu divider leaves one blank character before the counter. Emulator tests check both text centers and the LCD columns for three to five character counters.
+- Build A0 / F485 keeps the timer fix and centers the startup version under Read My Car by skipping three spaces. The menu divider leaves one blank character before the counter. Emulator tests check both text centers and the LCD columns for three to five character counters.
 - On the bench, the F5A3 candidate declined after 15.02 seconds with no key pressed. ESC worked and returned to Home. The original calculation assumed the same timer rate as the 12T emulator. Candidate 7DDF doubles the delay operand at 0x0D4C from 60 to 120. The regression test compares emulated delay costs against the physical measurement. The estimated timeout is 30.03 seconds. Both hardware checks still require an actual decline in 28–32 seconds.
 - Reports now retain imported bytes when a subsequent serial capture appends to them. Offline page tests exercise the 2,000-row cap, full CSV and raw downloads, helper confirmation, cancellation and mismatch recovery.
 

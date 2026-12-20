@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 const html=readFileSync('docs/index.html','utf8')
 const manifest=JSON.parse(readFileSync('docs/versions.json'))
 const current=manifest.images.find(i=>i.checksum)
-for(const entry of manifest.images)entry.default=entry===current
-manifest.images.push({...current,id:'local-test',status:'test',default:false})
+assert.deepEqual(manifest.images.filter(i=>i.default),[current])
+assert.ok(manifest.images.every(i=>i.status==='stable'))
+assert.equal(current.release,'v2.0.0')
+manifest.images.push({...current,id:'local-test',release:null,status:'test',default:false})
 // Advance the helper polling interval without waiting for wall-clock time.
 const schedule=globalThis.setTimeout
 globalThis.setTimeout=(fn,ms)=>ms===300?setImmediate(fn):schedule(fn,ms).unref()
@@ -38,14 +40,14 @@ for(const mode of ['confirm','decline','mismatch','cancel','fallback']){
  assert.ok(e.image.children.find(x=>x.value==='local-test'))
  assert.equal(e.hash.textContent,current.sha256)
  assert.equal(e.digest.open,false)
- assert.equal(e.release.hidden,true)
+ assert.equal(e.release.hidden,false)
  let copied
  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{copied=value}}})
  await e.copy.onclick()
  assert.equal(copied,current.sha256)
  assert.equal(e.copy.textContent,'Copied')
  const published=manifest.images.find(i=>i.id==='1.9.0')
- for(const entry of [published,current]){
+ for(const entry of [manifest.images.at(-1),published,current]){
   e.image.selectedOptions=[e.image.children.find(option=>option.value===entry.id)]
   e.image.value=entry.id
   e.digest.open=true
@@ -53,7 +55,7 @@ for(const mode of ['confirm','decline','mismatch','cancel','fallback']){
   assert.equal(e.digest.open,false)
   assert.equal(e.hash.textContent,entry.sha256)
   assert.equal(e.release.hidden,!entry.release)
-  if(entry.release)assert.ok(e.release.href.endsWith('/tag/v1.9.0'))
+  if(entry.release)assert.ok(e.release.href.endsWith('/tag/'+entry.release))
   assert.equal(e.copy.textContent,'Copy hash')
  }
  e.confirm.checked=true

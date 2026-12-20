@@ -6,20 +6,18 @@
 
 Community firmware for the **M45PE16** version of the MS509 OBD-II scanner. Diagnostics run entirely on the scanner. No phone, browser or internet connection is needed in the car.
 
-**[Open the USB flasher](https://viezevingertjes.github.io/ms509/)** | [Downloads](https://github.com/ViezeVingertjes/ms509/releases/tag/v1.9.0) | [Check compatibility](#check-your-scanner) | [Firmware reference](FIRMWARE.md)
+**[Open the USB flasher](https://viezevingertjes.github.io/ms509/)** | [Downloads](https://github.com/ViezeVingertjes/ms509/releases/tag/v2.0.0) | [Check compatibility](#check-your-scanner) | [Firmware reference](FIRMWARE.md)
 
 </div>
 
-Install Read My Car v1.9.0 or restore the original application with a USB cable and desktop Chrome or Edge. No MaxiLink, programmer or command line is required.
+Install Read My Car v2.0.0 or restore the original application with a USB cable and desktop Chrome or Edge. No MaxiLink, programmer or command line is required.
 
 > [!WARNING]
 > **Experimental.** A failed transfer can leave the scanner unusable. Only proceed if you accept that risk.
 
 ## Firmware versions
 
-**v2.0.0 is a local test candidate.** The owner must validate the RAM probe, early recovery and full install on the bench, in that order. Keep using the stable release until validation is complete.
-
-These cumulative builds have passed offline tests. A physical scanner booted v1.9.0 and sent three no-data responses over USB. Populated recordings and vehicle diagnostics still need hardware testing. The flasher defaults to v1.9.0. Earlier versions remain selectable. See [firmware tests and limitations](FIRMWARE.md#firmware-versions) and [build instructions](firmware/README.md#cumulative-versions).
+**v2.0.0 is the default.** The USB flasher checks the installed firmware after restart. Earlier versions remain selectable. See [firmware tests and limitations](FIRMWARE.md#firmware-versions) and [build instructions](firmware/README.md#cumulative-versions).
 
 | Version | Changes |
 | --- | --- |
@@ -27,13 +25,13 @@ These cumulative builds have passed offline tests. A physical scanner booted v1.
 | 1.7.1 | Validates additional support replies, handles repeated CAN replies and shows a missing reading when sensor calibration is uncertain. |
 | 1.8.0 | Adds **Main Menu → Playback Data** and shows recorded frame counts in **Select Memory**. A count of 00 means empty. A count of ?? means the stored count is out of range. |
 | 1.9.0 | Adds **Main Menu → Export slots**. Connect the Reports page by USB first. This command sends all three slots in order. **Print Data** remains available for a single recording or diagnostic report. |
-| 2.0.0 | Test only. Early LEFT recovery, confirmation on the scanner, install checksum and safer recording playback. |
+| 2.0.0 | Early LEFT recovery, confirmation on the scanner, install checksum and safer recording playback. |
 
 For a local preview run `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs` from the repository root and open [the local flasher](http://127.0.0.1:8080/) or [Reports](http://127.0.0.1:8080/reports.html). Selecting a version verifies the file. Installation requires separate confirmation.
 
 ## Read saved reports over USB
 
-In the car, connect to OBD-II. On Read My Car v1.9.0, press **ENTER** from Home and choose **Diagnostics → Live Data → Record Data**. Select a data set, trigger and memory slot. Follow the prompts. At **Recording done! Playback data?**, choose **No** and disconnect from the vehicle.
+In the car, connect to OBD-II. On Read My Car v1.9.0 or later, press **ENTER** from Home and choose **Diagnostics → Live Data → Record Data**. Select a data set, trigger and memory slot. Follow the prompts. At **Recording done! Playback data?**, choose **No** and disconnect from the vehicle.
 
 At your computer, open the [experimental report receiver](https://viezevingertjes.github.io/ms509/reports.html) in desktop Chrome or Edge. Connect in normal mode, select the FTDI serial port, then press **ENTER** from Home and use **Print Data → Live Data** on the scanner and select a recorded slot. Playback on the scanner works separately. No firmware installation is required to try the receiver.
 
