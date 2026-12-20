@@ -7,7 +7,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from flash_linux import adapter, install, prepare, Declined, HandshakeError, IMAGES
+from flash_linux import adapter, bind_adapter, FlashError, install, prepare, Declined, HandshakeError, IMAGES
 
 DOCS = Path(__file__).resolve().parent / "docs"
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -17,30 +17,17 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
 
 def create_server():
     root, port = adapter()
-    # Linux assigns a new device number after a reset or power cycle.
-    # Keep the physical path and FTDI identity local to this process.
-    def identity():
-        if adapter() != (root, port):
-            raise RuntimeError("USB port changed. Restart the helper.")
-        serial_file = root / "serial"
-        serial_id = serial_file.read_text().strip() if serial_file.is_file() else ""
-        if serial_id:
-            return ("adapter", serial_id)
-        return ("connection", (root / "devnum").read_text())
-
-    device = identity()
+    check = bind_adapter(root, port)
     token = secrets.token_hex(24)
     lock = threading.Lock()
     confirmed = threading.Event()
     state = dict(phase="ready", count=0, needsConfirmation=False, programming=False,
                  build=None, sum=None, verified=None, declined=False, handshake=False)
     files = {"": "index.html", "app.mjs": "app.mjs", "serial.mjs": "serial.mjs"}
-    files.update({key:key for key in ["versions.json","manifest.mjs","ui-state.mjs","site.css","reports.html","reports.mjs","report-format.mjs"]})
+    files.update({key:key for key in ["versions.json","manifest.mjs","ui-state.mjs","site.css","reports.html","reports.mjs","report-format.mjs","report-view.mjs"]})
     files.update({entry["file"]: entry["file"] for entry in IMAGES.values()})
 
     def status(**event):
-        if event.get("phase") == "transfer" and identity() != device:
-            raise RuntimeError("USB connection changed. Restart the helper.")
         with lock:
             state.update(event)
 
@@ -53,14 +40,14 @@ def create_server():
     def run(image):
         try:
             blocks = prepare(IMAGES[image])
-            if identity() != device:
-                raise RuntimeError("USB connection changed. Restart the helper.")
+            check()
             result = install(root, port, blocks, IMAGES[image], lambda n: status(count=n),
-                             status=status, confirm=confirm)
+                             status=status, confirm=confirm, check=check)
             status(phase="done", **result)
         except Exception as error:
-            print("Transfer stopped:", error, flush=True)
-            status(phase="failed", message=str(error), declined=isinstance(error, Declined),
+            message = str(error) if isinstance(error, FlashError) else "Check the USB connection and firmware files."
+            print("Transfer stopped:", message, flush=True)
+            status(phase="failed", message=message, declined=isinstance(error, Declined),
                    handshake=isinstance(error, HandshakeError), needsConfirmation=False)
 
     class Handler(BaseHTTPRequestHandler):

@@ -1,3 +1,4 @@
+import './test_ui.mjs'
 import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {identify,enterPcMode,verifyRestart,transfer,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
@@ -182,6 +183,28 @@ for(const reply of ['a01234','a01234a1','a01234a000']){
  assert.equal(writes.length,1)
  check()
 }
+// A duplicate prompt must not extend the wait. Late ENTER cannot start programming.
+{
+ const {port,sleep,now,log,check}=fixture({phase:'entry',steps:[
+  {host:'00524d432d50430a',device:'7a',delay_ms:0},
+  {host:'any',device:'7a',delay_ms:34900},
+  {host:'any',device:'7b',delay_ms:35100}
+ ],log:[]})
+ let prompts=0
+ await assert.rejects(enterPcMode(port,current,log,sleep,now,()=>prompts++),/No answer/)
+ assert.equal(prompts,1)
+ assert.equal(now(),36160)
+ check()
+}
+// A suspended browser may run the read callback before an overdue timer.
+{
+ const {port,sleep,now,log,check}=fixture({phase:'entry',steps:[
+  {host:'00524d432d50430a',device:'7a',delay_ms:0},
+  {host:'any',device:'7b',delay_ms:35100}
+ ],log:[]})
+ await assert.rejects(enterPcMode(port,current,log,t=>sleep(t>30000?t+200:t),now),/No answer/)
+ check()
+}
 for(const fail of [true,false]){
  const trace=[]
  const usb={requestDevice:async()=>({vendorId:1027,productId:24577,
@@ -193,7 +216,7 @@ for(const fail of [true,false]){
 }
 console.log('Connection failures and USB reset passed')
 
-for(const mode of ['unproven','same','replace','ambiguous','unknown','denied']){
+for(const mode of ['unproven','recycled','same','replace','ambiguous','unknown','denied']){
  const listeners={}
  let current=[],oldOpened=false,writes=0,opens=0
  const port=()=>({
@@ -212,8 +235,8 @@ for(const mode of ['unproven','same','replace','ambiguous','unknown','denied']){
  const delay=async()=>{
   if(mode==='unproven'||mode==='same'||current[0]!==old)return
   listeners.disconnect({target:old})
-  current=mode==='ambiguous'?[fresh,port()]:[fresh]
-  if(mode!=='unknown')listeners.connect({target:fresh})
+  current=mode==='ambiguous'?[fresh,port()]:[mode==='recycled'?old:fresh]
+  if(mode!=='unknown')listeners.connect({target:current[0]})
  }
  const trace=[]
  const result=reconnect(old,adapter,serial,s=>trace.push(s),delay,()=>{},mode==='same'?old:null)
@@ -234,7 +257,7 @@ console.log('Port replacement, ambiguity, timeout and no-write tests passed')
 const device={vendorId:1027,productId:24577,serialNumber:'fixture'}
 const replacement={...device}
 const diagnostic=[]
-for(const list of [[replacement],[],[{...device,serialNumber:'other'}],[device,replacement]]){
+for(const list of [[replacement],[],[{...device,serialNumber:'other'}],[device,replacement],[device,{...device,serialNumber:'other'}]]){
  const check=currentAdapter(device,{getDevices:async()=>list},line=>diagnostic.push(line))
  if(list[0]===replacement)assert.equal(await check,replacement)
  else await assert.rejects(check,/Cannot confirm/)
@@ -242,6 +265,36 @@ for(const list of [[replacement],[],[{...device,serialNumber:'other'}],[device,r
 assert.ok(!diagnostic.join('').includes('fixture'))
 console.log('USB identity and log privacy passed')
 
+for(const mode of ['stale','swapped','silent','other']){
+ let ms=0,opens=0,resets=0,tokens=0,requests=0
+ const port={
+  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
+  async open(){
+   opens++
+   if(opens===2)ms+=5000
+   let input
+   this.readable=new ReadableStream({start(c){input=c}})
+   this.writable=new WritableStream({write(a){
+    if(a.length!==1){requests++;throw Error('Unexpected handshake')}
+    if(a[0]===63){
+     if(opens===1)input.enqueue(Uint8Array.of(159))
+     else if(mode==='other')input.enqueue(Uint8Array.of(158))
+    }
+    if(a[0]===10){tokens++;input.enqueue(Uint8Array.of(123))}
+   }})
+  },
+  async close(){}
+ }
+ const adapter={...device,async open(){},async close(){},async reset(){resets++}}
+ navigator.serial={getPorts:async()=>[port],addEventListener(){},removeEventListener(){}}
+ navigator.usb={getDevices:async()=>mode==='stale'||(resets&&mode==='swapped')?[]:[adapter]}
+ await assert.rejects(transfer(port,current,bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,()=>{},
+  {manifest,onIdentify:()=>true}),/Cannot confirm/)
+ assert.equal(requests,0)
+ assert.equal(tokens,mode==='stale'?0:1)
+ assert.equal(resets,tokens)
+ if(mode==='swapped')assert.equal(opens,1)
+}
 for(const delays of [[5000,0],[4000,5000],[0]]){
  let ms=0,lookups=0,resets=0,opened=0,blocks=0,finish=0,requests=0
  const log=[]
@@ -285,7 +338,7 @@ for(const delays of [[5000,0],[4000,5000],[0]]){
  if(timeout)await assert.rejects(result,/delayed twice/)
  else await result
  assert.equal(resets,delays.length)
- assert.equal(lookups,resets)
+ assert.equal(lookups,1+2*resets)
  assert.equal(requests,timeout?0:1)
  assert.equal(finish,timeout?0:3)
  assert.equal(blocks,timeout?0:954)

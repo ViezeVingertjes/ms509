@@ -22,15 +22,18 @@ export async function transfer(port,image,bytes,update,sleep=wait,now=()=>perfor
   const serial=globalThis.navigator.serial
   const granted=(await serial.getPorts()).filter(matches)
   if(granted.length!==1||granted[0]!==port)throw Error('Cannot confirm scanner port')
-  const proven=new Set()
+  adapter=await currentAdapter(adapter,navigator.usb,log)
+  let retryBuild
   for(let trial=0;trial<2;trial++){
-   const identity=await session(port,bytes,update,sleep,now,log,'entry',undefined,hooks)
-   if(identity)proven.add(port)
+   const identity=await session(port,bytes,update,sleep,now,log,'entry',undefined,{...hooks,retryBuild})
+   retryBuild=identity?.build
    adapter=await currentAdapter(adapter,navigator.usb,log)
    let resetAt
-   port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()},proven.has(port)?port:null)
+   port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()},identity?port:null)
+   adapter=await currentAdapter(adapter,navigator.usb,log)
    const result=await session(port,bytes,update,sleep,now,log,'program',resetAt)
    if(result!=='stale')return port
+   if(!identity)throw Error('Cannot confirm the scanner for a second reset. No firmware blocks sent.')
    log('Reset window expired before handshake')
   }
   throw Error('Connection delayed twice. Keep the tab visible and retry. No firmware blocks sent.')
@@ -145,7 +148,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
        let prompted=false,end=now()+35000
        while(now()<end){
          const [byte]=await receive(1,end-now())
-         if(byte===undefined)break
+         if(byte===undefined||now()>end)break
          if(byte===0x7b){
            log('Automatic PC mode confirmed')
            await sleep(750)
@@ -171,6 +174,8 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
      if(mode==='request')return await requestEntry()
      const identity=await identifyHome()
      if(mode==='identify')return identity
+     if(hooks.retryBuild!==undefined&&identity?.build!==hooks.retryBuild)
+       throw Error('Cannot confirm the same scanner for a second reset. No firmware blocks sent.')
      const accepted=await hooks.onIdentify?.(identity)
      if(!identity&&accepted!==true)throw Error('Confirm the U12 chip before continuing.')
      if(buf.length)throw Error('Unexpected input before update. No update started.')
@@ -347,7 +352,7 @@ export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{
    }
    const next=current[0]
    if(next&&next.connected!==false){
-    if(next===port&&!removed&&!added.size){
+    if(next===port&&((!removed&&!added.size)||(removed&&added.has(next)))){
      if(next!==provenPort)throw Error('Could not confirm the scanner port after USB reset. Select the scanner again.')
      log('Reconnect: original port')
      return next
@@ -372,7 +377,7 @@ export async function currentAdapter(selected,usb,log){
  if(!selected)return null
  const devices=(await usb.getDevices()).filter(d=>d.vendorId===0x403&&d.productId===0x6001)
  const same=devices.filter(d=>d===selected||Boolean(selected.serialNumber&&d.serialNumber===selected.serialNumber))
- if(same.length!==1){
+ if(devices.length!==1||same.length!==1){
   log('Selected USB adapter absent or ambiguous')
   throw Error('Cannot confirm the selected adapter. Choose the scanner USB adapter again.')
  }

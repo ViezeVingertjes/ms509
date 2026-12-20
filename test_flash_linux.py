@@ -43,6 +43,7 @@ class ImageTests(unittest.TestCase):
         with patch("sys.argv", ["flash_linux.py", "--lab-image", "example.bin"]), \
              patch.object(flash, "lab_image", return_value={"file":"example.bin"}), \
              patch.object(flash, "prepare", return_value=[]), \
+             patch.object(flash, "identity", return_value="fake"), \
              patch.object(flash, "adapter", return_value=("fake", "fake")), \
              patch("builtins.input", return_value="FLASH"), \
              patch.object(flash, "install") as install:
@@ -172,7 +173,7 @@ class ProtocolTests(unittest.TestCase):
                 else:
                     self.assertEqual(case["phase"], "verify")
                     image = dict(flash.IMAGES[case["image"]], build=160, checksum=True, sum=4660)
-                    result = flash.verify_restart(Path("fake"), image)
+                    result = flash.verify_restart(Path("fake"), image, check=lambda: None)
                     self.assertEqual(result["verified"], case["verified"])
                     self.assertEqual(result["build"], case["build"])
                     if result["verified"]:
@@ -185,6 +186,7 @@ class ProtocolTests(unittest.TestCase):
             port = FakeSerial([])
             with self.subTest(answer=answer), patch.object(flash, "time", port), \
                  patch.object(flash, "open_link", return_value=nullcontext(port)), \
+                 patch.object(flash, "identity", return_value="fake"), \
                  patch.object(flash, "adapter", return_value=("fake", "fake")), \
                  patch.object(flash, "reset_adapter") as reset, \
                  patch.object(flash, "transfer") as transfer, \
@@ -208,6 +210,7 @@ class ProtocolTests(unittest.TestCase):
         phases = []
         with patch.object(flash, "time", port), \
              patch.object(flash, "open_link", return_value=nullcontext(port)), \
+             patch.object(flash, "identity", return_value="fake"), \
              patch.object(flash, "adapter", return_value=("fake", "fake")), \
              patch.object(flash, "reset_adapter") as reset:
             with self.assertRaisesRegex(RuntimeError, "Declined on the scanner. Nothing was erased."):
@@ -217,6 +220,75 @@ class ProtocolTests(unittest.TestCase):
             self.assertIn("prompt", phases)
             self.assertNotIn(b"\x55\xaaAutel", port.writes)
 
+
+    def test_expired_prompt_or_duplicate_cannot_confirm(self):
+        for duplicate in (True, False):
+            steps = [dict(host="00524d432d50430a", device="7a", delay_ms=0)]
+            if duplicate:
+                steps.append(dict(host="any", device="7a", delay_ms=34900))
+            steps.append(dict(host="any", device="7b", delay_ms=35100))
+            link = FakeSerial(steps)
+            if not duplicate:
+                # A suspended process resumes late with ENTER already queued.
+                read = link.read
+                def delayed(n):
+                    if not link.in_waiting:
+                        link.sleep(35.2)
+                    return read(n)
+                link.read = delayed
+            prompt = Mock()
+            with patch.object(flash, "time", link), self.assertRaisesRegex(RuntimeError, "No answer"):
+                flash.enter_pc_mode(link, prompt)
+            prompt.assert_called_once()
+
+    def test_noise_during_token(self):
+        for last in (b"?", b"#", b"\n"):
+            link = FakeSerial([])
+            link.pending.append((.3, b"\x7b"))
+            with patch.object(flash, "time", link), self.assertRaisesRegex(RuntimeError, "Unexpected input"):
+                flash.command(link, last)
+            self.assertFalse(link.writes)
+
+    def test_changed_identity_at_restart(self):
+        for serial in (True, False):
+            with tempfile.TemporaryDirectory() as tmp:
+                root, port = Path(tmp), Path("fake")
+                name = "serial" if serial else "devnum"
+                (root / name).write_text("original")
+                def replace(seconds):
+                    (root / name).write_text("private-serial")
+                with patch.object(flash, "adapter", return_value=(root, port)), \
+                     patch.object(flash.time, "sleep", side_effect=replace), \
+                     patch.object(flash, "open_link") as opened, \
+                     self.assertRaisesRegex(RuntimeError, "USB connection changed") as error:
+                    flash.verify_restart(port, flash.IMAGES["1.9.0"])
+                opened.assert_not_called()
+                self.assertNotIn("private-serial", str(error.exception))
+
+    def test_changed_identity_during_install(self):
+        for change in ("confirm", "reset", "open"):
+            with tempfile.TemporaryDirectory() as tmp:
+                root, port = Path(tmp), Path("fake")
+                serial = root / "serial"
+                serial.write_text("original")
+                def swap(stage):
+                    if change == stage:
+                        serial.write_text("replacement")
+                    return True
+                link = FakeSerial([])
+                def connect(path):
+                    if link.writes:
+                        swap("open")
+                    return nullcontext(link)
+                with patch.object(flash, "adapter", return_value=(root, port)), \
+                     patch.object(flash, "open_link", side_effect=connect), \
+                     patch.object(flash, "time", link), \
+                     patch.object(flash, "reset_adapter", side_effect=lambda *a: swap("reset")) as reset, \
+                     patch.object(flash, "transfer") as transfer, \
+                     self.assertRaisesRegex(RuntimeError, "USB connection changed"):
+                    flash.install(root, port, [], flash.IMAGES["1.9.0"], confirm=lambda: swap("confirm"))
+                self.assertEqual(reset.called, change != "confirm")
+                transfer.assert_not_called()
 
     def test_complete_install(self):
         image = dict(flash.IMAGES["1.9.0"], build=160, version="2.0.0", checksum=True, sum=4660)
@@ -230,6 +302,7 @@ class ProtocolTests(unittest.TestCase):
         events = []
         with patch.object(flash, "time", preflight), \
              patch.object(flash, "open_link", side_effect=map(nullcontext, (preflight, program, restart))), \
+             patch.object(flash, "identity", return_value="fake"), \
              patch.object(flash, "adapter", return_value=("fake", "fake")), \
              patch.object(flash, "reset_adapter") as reset, redirect_stdout(io.StringIO()) as output:
             result = flash.install("fake", "fake", flash.prepare(image), image,
@@ -248,6 +321,7 @@ class ProtocolTests(unittest.TestCase):
             link = FakeSerial([dict(host="00524d432d50433f", device=data, delay_ms=0)])
             with self.subTest(data=data), patch.object(flash, "time", link), \
                  patch.object(flash, "open_link", return_value=nullcontext(link)), \
+                 patch.object(flash, "identity", return_value="fake"), \
                  patch.object(flash, "adapter", return_value=("fake", "fake")), \
                  patch.object(flash, "reset_adapter") as reset:
                 with self.assertRaisesRegex(RuntimeError, "Unexpected identification"):
@@ -261,17 +335,39 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(data=data), patch.object(flash, "time", link), \
                  patch.object(flash, "open_link", return_value=nullcontext(link)):
                 with self.assertRaisesRegex(RuntimeError, "Invalid checksum"):
-                    flash.verify_restart(Path("fake"), dict(build=160, checksum=True, sum=4660))
+                    flash.verify_restart(Path("fake"), dict(build=160, checksum=True, sum=4660), check=lambda: None)
                 self.assertEqual(link.writes, [b"\x00RMC-PC#"])
 
 
 class HelperTests(unittest.TestCase):
+    def test_driver_details_are_private(self):
+        import local_ui
+        from urllib.parse import urlsplit
+
+        with patch.object(local_ui, "adapter", return_value=("root", "port")), \
+             patch.object(local_ui, "bind_adapter", return_value=lambda: None), \
+             patch.object(local_ui, "ThreadingHTTPServer") as server, \
+             patch.object(local_ui.threading, "Thread") as thread, \
+             patch.object(local_ui, "install", side_effect=OSError("private-serial")), \
+             redirect_stdout(io.StringIO()) as output:
+            server.return_value.server_port = 12345
+            _, url, state = local_ui.create_server()
+            handler = server.call_args.args[1]
+            request = Mock(headers={"Origin": "http://127.0.0.1:12345", "Host": "127.0.0.1:12345",
+                                    "X-MS509-Confirm": "M45PE16-PC-USB"})
+            request.path = urlsplit(url).path + flash.DEFAULT
+            handler.do_POST(request)
+            thread.call_args.kwargs["target"](flash.DEFAULT)
+            self.assertEqual(state["phase"], "failed")
+            self.assertNotIn("private-serial", json.dumps(state) + output.getvalue())
+
     def test_confirmation_is_scoped_to_pending_install(self):
         import local_ui
         from urllib.parse import urlsplit
 
         with tempfile.TemporaryDirectory() as tmp, \
              patch.object(local_ui, "adapter", return_value=(Path(tmp), "fake")), \
+             patch.object(flash, "adapter", return_value=(Path(tmp), "fake")), \
              patch.object(local_ui, "ThreadingHTTPServer") as server, \
              patch.object(local_ui.threading, "Thread") as thread, \
              patch.object(local_ui, "install") as install:
