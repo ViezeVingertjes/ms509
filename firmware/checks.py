@@ -1,5 +1,6 @@
 """Static checks shared by the base and revision builders."""
 
+import recovery
 from disasm import LENGTH, instruction_starts, targets
 
 VECTORS = (0, 3, 0x0B, 0x13, 0x1B, 0x23)
@@ -88,7 +89,32 @@ def boundary_errors(stock: bytes, app: bytes, patched: set[int],
     return errors
 
 
-def check_overlay(stock, app, patched):
+def reserved_errors(version: str, patched: set[int]) -> list[str]:
+    new = patched - recovery.GRANDFATHERED.get(version, set())
+    return [
+        f"{version} modifies reserved {name} at {i:#06x}"
+        for lo, hi, name in recovery.RESERVED
+        for i in range(lo, hi) if i in new
+    ]
+
+
+def recovery_errors(version: str, patched: set[int]) -> list[str]:
+    allowed = recovery.RECOVERY_ALLOW.get(version, set())
+    return [
+        f"{version} modifies recovery-critical {name} at {i:#06x}"
+        for lo, hi, name in recovery.RECOVERY_CRITICAL
+        if (lo, hi) not in allowed
+        for i in range(lo, hi) if i in patched
+    ]
+
+
+def check_overlay(version, stock, app, patched):
     errors = boundary_errors(stock, app, patched, ALLOWED_TAILS)
+    changed = {i for i, value in enumerate(app) if stock[i] != value}
+    errors.extend(reserved_errors(version, changed))
+    for i in changed & recovery.GRANDFATHERED.get(version, set()):
+        if app[i] != recovery.POLL_OPERANDS[i]:
+            errors.append(f"{version} changes grandfathered poll target at {i:#06x}")
+    errors.extend(recovery_errors(version, patched))
     if errors:
         raise ValueError("\n".join(errors))

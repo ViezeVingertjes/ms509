@@ -201,7 +201,7 @@ def build(stock, *, emitted=None):
     patched = used.difference(range(0x970C, 0x9908))
     for lo, hi in [(START, 0xAAF), (0x2979, 0x2E91), (0x1015, 0x102B), (0x9BA8, 0x9BC9)]:
         patched.update(range(lo, hi))
-    check_overlay(decoded, app, patched)
+    check_overlay(VERSION, decoded, app, patched)
     if emitted is not None:
         emitted.update(patched)
     return transform(app, True) + stock[BODY:]

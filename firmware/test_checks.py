@@ -61,3 +61,26 @@ class CheckTests(unittest.TestCase):
         for version, image in [("1.7.0", base), *images()]:
             with self.subTest(version=version):
                 self.assertEqual(transform(image[:BODY]), RELEASES[version])
+
+    def test_reserved_blocks_new_patch(self):
+        errors = checks.reserved_errors("2.0.0", {0xC1C4})
+        self.assertIn("timer-1 ISR", errors[0])
+        self.assertTrue(checks.reserved_errors("2.0.0", {0xC92B}))
+        self.assertTrue(checks.reserved_errors("1.7.0", {0xC92A}))
+
+    def test_grandfathered_clean(self):
+        from recovery import GRANDFATHERED, RESERVED
+        reserved = {i for lo, hi, _ in RESERVED for i in range(lo, hi)}
+        for version, app in RELEASES.items():
+            patched = changes(app)
+            self.assertEqual(patched & reserved, GRANDFATHERED[version])
+            self.assertEqual(checks.reserved_errors(version, patched), [])
+
+    def test_recovery_requires_explicit_range(self):
+        from unittest.mock import patch
+        import recovery
+        with patch.object(recovery, "RECOVERY_CRITICAL", [(4, 7, "stub")]):
+            self.assertTrue(checks.recovery_errors("2.0.0", {6}))
+            self.assertFalse(checks.recovery_errors("2.0.0", {7}))
+            with patch.dict(recovery.RECOVERY_ALLOW, {"2.0.0": {(4, 7)}}):
+                self.assertFalse(checks.recovery_errors("2.0.0", {6}))

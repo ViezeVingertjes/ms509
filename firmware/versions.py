@@ -46,7 +46,7 @@ def images():
             app[0x970C:0x9908] == original[0x970C:0x9908] and len(app) == BODY,
             "reserved area",
         )
-        check_overlay(decoded, app, base_patch | used)
+        check_overlay(version, decoded, app, base_patch | used)
         yield version, transform(app, True) + base[BODY:]
 
 
