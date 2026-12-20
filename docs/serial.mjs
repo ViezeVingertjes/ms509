@@ -22,10 +22,13 @@ export async function transfer(port,image,bytes,update,sleep=wait,now=()=>perfor
   const serial=globalThis.navigator.serial
   const granted=(await serial.getPorts()).filter(matches)
   if(granted.length!==1||granted[0]!==port)throw Error('Cannot confirm scanner port')
+  const proven=new Set()
   for(let trial=0;trial<2;trial++){
-   await session(port,bytes,update,sleep,now,log,'entry',undefined,hooks)
+   const identity=await session(port,bytes,update,sleep,now,log,'entry',undefined,hooks)
+   if(identity)proven.add(port)
+   adapter=await currentAdapter(adapter,navigator.usb,log)
    let resetAt
-   port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()})
+   port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()},proven.has(port)?port:null)
    const result=await session(port,bytes,update,sleep,now,log,'program',resetAt)
    if(result!=='stale')return port
    log('Reset window expired before handshake')
@@ -53,7 +56,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
    buf.length=0
  }
  let received=0,sent=0,confirmed=0
- let buf=[],failure,closing=false
+ let buf=[],failure,wake,closing=false
  const pump=(async()=>{
    try{while(!closing){
      const {value,done}=await reader.read()
@@ -62,18 +65,50 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
      received+=value.length
      buf.push(...value)
      if(buf.length>512)throw Error('Unexpected serial data')
+     wake?.()
    }}catch(e){failure=e}
    if(!closing)failure??=Error('USB disconnected')
+   wake?.()
  })()
- async function receive(n,ms){
-   const end=now()+ms
-   while(buf.length<n && now()<end){
-     if(failure)throw failure
-     await sleep(5)
-   }
-   return buf.splice(0,n)
+ // One consumer at a time. Wake it directly from the read pump, including
+ // when the device disconnects. The injected sleep advances a virtual clock.
+ function receive(n,ms){
+   return new Promise((resolve,reject)=>{
+     let timer,finished=false
+     function finish(expired=false){
+       if(finished||(!expired&&!failure&&buf.length<n))return
+       finished=true
+       wake=null
+       clearTimeout(timer)
+       if(failure)reject(failure)
+       else resolve(buf.splice(0,n))
+     }
+     wake=finish
+     finish()
+     if(finished)return
+     if(sleep===wait)timer=setTimeout(()=>finish(true),ms)
+     else sleep(ms).then(()=>finish(true),reject)
+   })
  }
- const send=async data=>{await writer.write(Uint8Array.from(data));sent+=data.length}
+ let timedOut=false
+ async function send(data){
+   if(failure)throw failure
+   let timer
+   try{
+     await Promise.race([
+       writer.write(Uint8Array.from(data)),
+       new Promise((_,reject)=>{
+         timer=setTimeout(()=>{
+           timedOut=true
+           reject(Error('USB write timed out. Nothing further was sent.'))
+           // Abort may itself be waiting on the in-flight write.
+           Promise.resolve(writer.abort()).catch(()=>{})
+         },2000)
+       })
+     ])
+     sent+=data.length
+   }finally{clearTimeout(timer)}
+ }
  try{
    await configure(port,log)
    update(0,'Waiting for the scanner')
@@ -110,6 +145,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
        let prompted=false,end=now()+35000
        while(now()<end){
          const [byte]=await receive(1,end-now())
+         if(byte===undefined)break
          if(byte===0x7b){
            log('Automatic PC mode confirmed')
            await sleep(750)
@@ -121,7 +157,7 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
            prompted=true
            end=now()+35000
            hooks.onPrompt?.()
-         }else if(byte!==undefined)log('Ignoring unexpected PC mode reply')
+         }else log('Ignoring unexpected PC mode reply')
        }
        throw Error('No answer from the scanner. Nothing was erased.')
      }
@@ -222,7 +258,8 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
    await pump
    reader.releaseLock()
    writer.releaseLock()
-   await port.close().then(()=>log('Port closed'),()=>log('Port close failed'))
+   const closed=port.close().then(()=>log('Port closed'),()=>log('Port close failed'))
+   if(!timedOut)await closed
  }
 }
 
@@ -275,7 +312,7 @@ export function matches(port){
 
 // A USB reset can replace the SerialPort object after reset() resolves.
 // Never assign a previously granted second port to a transfer.
-export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{}){
+export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{},provenPort=null){
  checkPort(port)
  if(!adapter){
   log('Direct serial connection without USB reset')
@@ -311,11 +348,12 @@ export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{
    const next=current[0]
    if(next&&next.connected!==false){
     if(next===port&&!removed&&!added.size){
-     log('Original port still present')
+     if(next!==provenPort)throw Error('Could not confirm the scanner port after USB reset. Select the scanner again.')
+     log('Reconnect: original port')
      return next
     }
     if(removed&&added.has(next)){
-     log('Replacement port confirmed')
+     log('Reconnect: replacement port')
      return next
     }
    }
@@ -366,19 +404,19 @@ function versionFor(manifest,build){
 }
 
 // Never issue an update handshake while checking a restart.
-async function buildAfterRestart(port,log,manifest,sleep,now){
+async function buildAfterRestart(port,log,manifest,sleep,now,requireVersion=false){
  for(const pause of [3500,1200,1200]){
   await sleep(pause)
   if(!await samePort(port))return null
   const result=await identify(port,log,sleep,now,manifest)
-  if(result&&versionFor(manifest,result.build))return result.build
+  if(result&&(!requireVersion||versionFor(manifest,result.build)))return result.build
   log('No recognized version on this check')
  }
  return null
 }
 
 export async function versionAfterRestart(port,log,manifest,sleep=wait,now=()=>performance.now()){
- const build=await buildAfterRestart(port,log,manifest,sleep,now)
+ const build=await buildAfterRestart(port,log,manifest,sleep,now,true)
  return build===null?undefined:versionFor(manifest,build)
 }
 
@@ -390,5 +428,5 @@ export async function verifyRestart(port,image,log,manifest,sleep=wait,now=()=>p
   log('No checksum reply. Checking the build instead.')
  }
  const build=await buildAfterRestart(port,log,manifest,sleep,now)
- return {build,sum:null,verified:null,version:build===null?undefined:versionFor(manifest,build)}
+ return {build,sum:null,verified:build!==null&&build!==image.build?false:null,version:build===null?undefined:versionFor(manifest,build)}
 }
