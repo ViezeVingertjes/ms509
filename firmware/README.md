@@ -60,3 +60,5 @@ Run `python3 firmware/freespace.py` from the repository root with the assembler 
 The scan excludes assembled bytes, generated tables, reserved code, revision allocations, decoded instructions and immediate references. It treats zeros elsewhere as possible indexed data. Computed jumps and indirect table accesses still require review before using a gap. Check the actual overlay with `python3 -m unittest firmware/test_checks.py`.
 
 The stock XRAM scan checks direct DPTR loads and paged MOVX instructions immediately following a P2 load. The high addresses 0x0E6A and 0x0E7E feed MOVC table readers. No direct XRAM reference was found in 0x05BE–0x0FFF. The scan cannot establish physical RAM capacity or rule out computed accesses.
+
+The original gaps total only 33 bytes. For the 2.0.0 candidate, the 70 Mode 06 rows (including the sentinel) share conversion constants. This frees 0x0CD0–0x0E4A for the Home and playback changes. The emulator compares both readers with the original on every row. The early LEFT stub uses three unused cases in the generic copy routine. The three callers select the unchanged XRAM-to-XRAM case. The recovery tests guard this assumption.

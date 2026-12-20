@@ -3,6 +3,9 @@
 import recovery
 from disasm import LENGTH, instruction_starts, targets
 
+# Three XRAM-to-XRAM callers always dispatch via 0x1CE1 to 0x1D14.
+# Unselected Keil copy cases, reviewed in test_recovery.py.
+COPY_CASES = ((0x1C73, 0x1CC3), (0x1CE3, 0x1D0D), (0x1D32, 0x1D3F))
 VECTORS = (0, 3, 0x0B, 0x13, 0x1B, 0x23)
 ALLOWED_TAILS = dict.fromkeys(
     (0x299A, 0x2B94, 0x2DED, 0x7F9A),
@@ -21,6 +24,7 @@ def starts(rom):
 # them. Some are reused for code, reached through the new hooks.
 STOCK_DATA = (
     (0x227, 0xAAF),     # original descriptors
+    (0xABC, 0xE4A),     # original Mode 06 descriptors
     (0x1015, 0x102B),   # menu labels
     (0x110F, 0x111D),   # old print menu
     (0x2979, 0x2E91),   # retired bitmap
@@ -55,7 +59,7 @@ def boundary_errors(stock: bytes, app: bytes, patched: set[int],
     errors = []
     # The computed menu dispatch is a table of consecutive LJMPs.
     entries = set(VECTORS) | set(range(0x9BA8, 0x9BC9, 3))
-    original = starts(stock) | entries
+    original = starts(stock) | entries | {lo for lo, _ in COPY_CASES}
     ends = []
     for lo, hi in runs(patched):
         if any(a <= lo and hi <= b for a, b in STOCK_DATA):
@@ -79,9 +83,10 @@ def boundary_errors(stock: bytes, app: bytes, patched: set[int],
     operands = {i + n for i in live for n in range(1, LENGTH[app[i]])}
     decoded = starts(app) | live
     for i in sorted(decoded - operands):
-        # Coefficients, bit masks and the replacement glyph alphabet.
+        # Constants, Mode 06 row and dictionary bytes, bit masks and glyphs.
         if i not in live and (0x1C0 <= i < 0x227 or 0x2971 <= i < 0x2979
-                              or 0x37F2 <= i < 0x3806):
+                              or 0x37F2 <= i < 0x3806 or 0xABC <= i < 0xB8E
+                              or 0xC00 <= i < 0xCBE):
             continue
         for dest in targets(app, i):
             if dest in patched and (dest not in decoded or dest in operands):

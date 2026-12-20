@@ -1,10 +1,11 @@
 """Conservative candidates inside deliberately cleared stock storage."""
 
 from build import BODY, DOCS, NAME, ROOT, assemble_source, transform
-from checks import code_references, runs, starts
+from checks import COPY_CASES, code_references, runs, starts
 from disasm import LENGTH
 from recovery import RESERVED, RECOVERY_CRITICAL
 from versions import REGIONS
+import repack
 
 
 def inventory(rom_stock: bytes, rom_190: bytes) -> list[tuple[int, int]]:
@@ -32,8 +33,21 @@ def inventory(rom_stock: bytes, rom_190: bytes) -> list[tuple[int, int]]:
     return sorted(runs(free), key=lambda span: span[0] - span[1])
 
 
+def reclaimed(rom_190: bytes) -> list[tuple[int, int]]:
+    """Conditional v2 allocations, separate from untouched zero-filled gaps."""
+    packed = repack.mode06(rom_190)
+    if any(i in packed for i in range(*repack.FREE)):
+        raise ValueError("Mode 06 dictionary occupies the proposed allocation")
+    return [repack.FREE, *COPY_CASES]
+
+
 if __name__ == "__main__":
     stock = (DOCS / "Autel-MS509-M45PE16-Stock.bin").read_bytes()
     app = (DOCS / NAME.replace("1.7.0", "1.9.0")).read_bytes()
-    for lo, hi in inventory(transform(stock[:BODY]), transform(app[:BODY])):
+    rom_190 = transform(app[:BODY])
+    print("Conditional v2 allocations (Mode 06 packing and Keil copy cases)")
+    for lo, hi in reclaimed(rom_190):
+        print(f"0x{lo:04X}–0x{hi:04X}  {hi-lo} B")
+    print("Unallocated zero-filled gaps")
+    for lo, hi in inventory(transform(stock[:BODY]), rom_190):
         print(f"0x{lo:04X}–0x{hi:04X}  {hi-lo} B")
