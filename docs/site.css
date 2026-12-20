@@ -16,7 +16,7 @@ body.busy h1,body.busy main>p{display:none}
 body.busy section{margin-top:12px}
 footer{font-size:14px;margin:20px 0}#status{margin:10px 0;font-weight:600}li{margin:8px 0}ol{padding-left:24px}
 #download{background:white;color:#075e51;border:1px solid #075e51}
-#status.error{background:#ffede6;color:#732e0a;padding:15px;border-radius:10px}
+#status.error{background:#ffeded;color:#931b21;padding:15px;border-radius:10px}
 #return{margin-top:16px}
 details{margin:16px 0}summary{cursor:pointer;font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#eff4ee;padding:12px;font-size:14px}
 
@@ -55,3 +55,8 @@ header nav a[aria-current]{background:#066656;color:white}
 body.busy header nav,body.busy header .guide{display:none}
 body.busy header{display:flex}
 header nav a[aria-current]{pointer-events:none}
+#digest{font-size:15px;overflow-wrap:anywhere}
+#copy,#cancel{background:white;color:#075e51;border:1px solid currentColor}
+#copy{width:auto;padding:6px 10px;margin:4px}
+#manual label{margin-top:0;font-weight:600}
+#manual button{flex:1 1 180px}

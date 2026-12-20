@@ -1,5 +1,6 @@
 import {loadManifest,visibleImages,verify} from './manifest.mjs?rev=23'
-import {transfer,portFilter,matches,currentAdapter,versionAfterRestart} from './serial.mjs?rev=23'
+import {transfer,portFilter,matches,verifyRestart} from './serial.mjs?rev=23'
+import {platformOf,adviceFor,shortHash,runningText,installResult,helperDeadline,stalled} from './ui-state.mjs?rev=23'
 const el=id=>document.getElementById(id)
 const select=el('image'),button=el('flash'),check=el('confirm'),progress=el('progress')
 let manifest,images,image,busy=false,adapter=null
@@ -25,12 +26,13 @@ el('download').onclick=()=>{
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
-const platform=/Windows/.test(navigator.userAgent)?'Windows':/Linux/.test(navigator.userAgent)?'Linux':/Macintosh/.test(navigator.userAgent)?'macOS':'Other'
+const platform=platformOf(navigator.userAgent)
+const supported=native||platform!=='Android'&&navigator.serial
 log('Flasher 15 / '+platform+' / '+(native?'Linux helper':navigator.serial?'Web Serial':'No Web Serial'))
 async function choose(){
  // Linux needs a fresh FTDI connection before the program handshake.
  adapter=null
- if(platform==='Linux'){
+ if(platform==='Linux'||platform==='ChromeOS'){
   if(!navigator.usb)throw Error('USB reset unavailable. Use the Linux desktop installer.')
   const devices=(await navigator.usb.getDevices()).filter(d=>d.vendorId===1027&&d.productId===24577)
   if(devices.length>1)throw Error('Disconnect other FTDI adapters before installing.')
@@ -43,26 +45,85 @@ async function choose(){
  return navigator.serial.requestPort({filters:[portFilter]})
 }
 if(native){
- el('mode').textContent='Disconnect from the vehicle. Hold LEFT while plugging in USB to enter PC mode.'
  el('intro').textContent='Linux desktop connection. Keep the helper terminal open during the update.'
  el('portStep').textContent='Close other serial apps and disconnect all other FTDI adapters. The Linux helper uses the single connected adapter.'
  el('warning').textContent='Starting the update can erase the scanner. Confirm the model before installing and keep USB connected until restart.'
 }
+function identify(reply){
+ const message=runningText(reply?.build,manifest)
+ log(message)
+ status(message)
+ if(reply)return true
+ el('phase').textContent='Check your scanner'
+ el('status').classList.add('error')
+ const chip=el('chip'),proceed=el('proceed')
+ chip.checked=false
+ proceed.disabled=true
+ el('manual').hidden=false
+ chip.focus()
+ return new Promise(resolve=>{
+  function finish(ok){
+   clearTimeout(timeout)
+   el('manual').hidden=true
+   el('status').classList.remove('error')
+   chip.onchange=proceed.onclick=el('cancel').onclick=null
+   if(ok)status('Keep USB connected and this tab open.')
+   resolve(ok)
+  }
+  chip.onchange=()=>proceed.disabled=!chip.checked
+  proceed.onclick=()=>{if(chip.checked)finish(true)}
+  el('cancel').onclick=()=>finish(false)
+  const timeout=setTimeout(()=>finish(false),120000)
+ })
+}
+function promptScanner(){
+ el('phase').textContent='Press ENTER on the scanner to start the update'
+}
+
+async function helperRequest(path,post,timeout=20000){
+ try{
+  const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(timeout),
+   ...(post?{method:'POST',headers:{'X-MS509-Confirm':'M45PE16-PC-USB'}}:{})})
+  if(response.status!==(post?202:200))throw Error('Helper unavailable or already used. Check the terminal.')
+  if(!post)return await response.json()
+ }catch(error){
+  if(error.name==='TimeoutError'||error.name==='TypeError')throw Error(stalled)
+  throw error
+ }
+}
 async function desktopTransfer(id,update){
- const response=await fetch(id,{method:'POST',headers:{'X-MS509-Confirm':'M45PE16-PC-USB'}})
- if(response.status!==202)throw Error('Helper unavailable or already used. Check the terminal.')
+ await helperRequest(id,true)
+ let previous={},deadline=performance.now()+20000,confirmed=false,identified=false
  for(;;){
   await new Promise(resolve=>setTimeout(resolve,300))
-  const state=await fetch('progress',{cache:'no-store'}).then(r=>r.json())
-  if(state.count!==progress.value)log("Helper confirmed "+state.count+" blocks")
-  update(state.count)
-  if(state.phase==='done')return
-  if(state.phase==='failed')throw Error(state.message)
+  const remaining=Math.ceil(deadline-performance.now())
+  if(remaining<=0)throw Error(stalled)
+  const state=await helperRequest('progress',false,Math.min(remaining,20000))
+  if(state.programming&&!previous.programming)update(0,'Preparing scanner')
+  if(state.count&&state.count!==previous.count){
+   log('Helper confirmed '+state.count+' blocks')
+   update(state.count)
+  }
+  if(state.phase==='done')return state
+  if(state.phase==='failed')throw Object.assign(Error(state.message),{declined:state.declined,handshake:state.handshake})
+  deadline=helperDeadline(previous,state,deadline,performance.now())
+  previous=state
+  if(state.needsConfirmation&&!confirmed){
+   if(!await identify(null))throw Error('Confirmation cancelled or expired. Nothing was erased.')
+   await helperRequest('confirm',true)
+   confirmed=true
+   deadline=performance.now()+20000
+  }else if(!identified&&state.build!=null&&state.phase!=='verify'){
+   identify(state)
+   identified=true
+  }
+  if(state.phase==='prompt')promptScanner()
+  if(state.phase==='verify')update(0,'Checking restart')
  }
 }
 function returnToSetup(){
  document.body.classList.remove('busy')
- back.hidden=el('meter').hidden=true
+ back.hidden=el('meter').hidden=el('steps').hidden=true
  el('status').classList.remove('error')
  check.checked=false
  enable()
@@ -73,12 +134,12 @@ back.onclick=()=>{
  button.scrollIntoView({block:'center'})
 }
 const status=s=>el('status').textContent=s
-function enable(){button.disabled=busy||!image||!check.checked||(!native&&!navigator.serial)}
+function enable(){button.disabled=busy||!image||!check.checked||!supported}
 async function prepare(){
  const id=select.value
  check.checked=false
  image=null
- el('meter').hidden=true
+ el('digest').hidden=el('meter').hidden=true
  enable()
  button.textContent=id==='stock'?'Restore original firmware':'Install '+select.selectedOptions[0].textContent
  const entry=images.get(id)
@@ -90,16 +151,36 @@ async function prepare(){
   await verify(bytes,entry)
   if(select.value!==id)return
   image=bytes
-  status(native||navigator.serial?'Image verified (61,056 bytes)':'Web Serial unavailable. Open this site in desktop Chrome or Edge over HTTPS.')
+  el('hash').textContent=shortHash(entry.sha256)
+  el('hash').title=entry.sha256
+  const copy=el('copy')
+  copy.textContent='Copy SHA-256'
+  copy.onclick=async()=>{
+   try{
+    await navigator.clipboard.writeText(entry.sha256)
+    if(image===bytes)copy.textContent='Copied'
+   }catch{
+    if(image===bytes)el('hash').textContent=entry.sha256
+   }
+  }
+  el('digest').hidden=false
+  status(supported?'':platform==='Android'?'Android is not supported. Use desktop Chrome or Edge.':
+   'Web Serial unavailable. Open this site in desktop Chrome or Edge over HTTPS.')
   enable()
  }catch(e){if(select.value===id)status(e.message)}
 }
+document.addEventListener('visibilitychange',()=>{
+ if(busy&&document.hidden&&document.body.classList.contains('busy')){
+  el('visibility').hidden=false
+  log(el('visibility').textContent)
+ }
+})
 window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=true}})
 button.onclick=async()=>{
  if(busy||button.disabled||!check.checked)return
  busy=true
  button.disabled=select.disabled=check.disabled=true
- let reported,lock,selected=false,started,stopped=false,programming=false
+ let reported={},lock,selected=false,started,stopped=false,programming=false
  try{
   log('Install selected: '+images.get(select.value).file)
   const port=native?null:await choose()
@@ -111,6 +192,7 @@ button.onclick=async()=>{
   selected=true
   try{lock=await navigator.wakeLock?.request('screen')}catch{}
   document.body.classList.add('busy')
+  el('visibility').hidden=true
   el('meter').hidden=false
   progress.removeAttribute('value')
   el('phase').textContent='Connecting to scanner'
@@ -123,6 +205,7 @@ button.onclick=async()=>{
     if(phase)el('phase').textContent=phase
     return
    }
+   programming=true
    started??=performance.now()
    progress.value=n
    el('phase').textContent=n===954?'Finishing transfer':'Writing firmware'
@@ -133,37 +216,41 @@ button.onclick=async()=>{
     el('estimate').textContent=n===954?'':'About '+(sec>=60?Math.ceil(sec/60)+' min':Math.max(1,sec)+' sec')+' left'
    }
   }
-  if(native)await desktopTransfer(select.value,update)
+  const entry=images.get(select.value)
+  if(native)reported=await desktopTransfer(entry.id,update)
   else{
-   adapter=await currentAdapter(adapter,navigator.usb,log)
-   const active=await transfer(port,images.get(select.value),image,update,undefined,undefined,adapter,log)
-   if(select.value!=='stock'){
+   const active=await transfer(port,entry,image,update,undefined,undefined,adapter,log,
+    {manifest,onIdentify:identify,onPrompt:promptScanner})
+   if(entry.id!=='stock'){
     el('phase').textContent='Checking restart'
-    try{reported=await versionAfterRestart(active,log,manifest)}
-    catch{log('Restart check unavailable')}
-    log(reported?'Scanner reported v'+reported:'No version reply. Check the screen.')
+    reported=await verifyRestart(active,entry,log,manifest)
    }
   }
-  log('Transfer complete')
+  const message=installResult(reported,manifest)
+  log(message)
   el('phase').textContent='Transfer complete'
-  if(reported){
-   const same=images.get(select.value).version===reported
-   el('phase').textContent=same?'Restart confirmed':'Check installed version'
-   status(same?'Read My Car v'+reported+' is running. You can disconnect USB.':'Scanner reported v'+reported+'. Check the screen before continuing.')
-  }else status('All 954 blocks acknowledged. Wait for the scanner to restart and check its menu.')
+  status(message)
  }catch(e){
   failed(e)
   if(selected){
    stopped=true
-   el('phase').textContent=(started||programming)?'Transfer stopped':'Connection stopped'
+   const advice=adviceFor({programming,native,declined:e.declined,handshake:e.handshake})
+   el('phase').textContent=advice.title
    el('estimate').textContent=''
    if(!started)progress.value=0
-   el('status').classList.add('error')
-   const advice=programming?' Keep USB connected. Save the log and check the recovery guide.':native?' Keep USB connected and check the helper terminal before taking further action.':e.handshake?
-    ' Stop here. If the scanner still shows PC mode, see the desktop option below.':
-    ' Check the recovery guide before retrying.'
-   status(e.message+advice)
+   el('status').classList.toggle('error',!e.declined)
+   status(e.message)
+   const steps=el('steps')
+   steps.replaceChildren()
+   for(const step of advice.steps){
+    const item=document.createElement('li')
+    item.textContent=step
+    steps.append(item)
+   }
+   steps.hidden=!advice.steps.length
    back.hidden=native
+   back.textContent=programming?'Choose firmware for recovery':'Back to setup'
+   if(native&&programming)steps.lastElementChild.append(' Restart the Linux helper to try again.')
   }else status((e.name==='NotFoundError'?'No scanner selected.':e.message)+' No update started.')
  }
  finally{
