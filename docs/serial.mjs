@@ -29,7 +29,7 @@ export async function transfer(port,image,bytes,update,sleep=wait,now=()=>perfor
    retryBuild=identity?.build
    adapter=await currentAdapter(adapter,navigator.usb,log)
    let resetAt
-   port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()},identity?port:null)
+   port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()})
    adapter=await currentAdapter(adapter,navigator.usb,log)
    const result=await session(port,bytes,update,sleep,now,log,'program',resetAt)
    if(result!=='stale')return port
@@ -318,7 +318,7 @@ export function matches(port){
 
 // A USB reset can replace the SerialPort object after reset() resolves.
 // Never assign a previously granted second port to a transfer.
-export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{},provenPort=null){
+export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{}){
  checkPort(port)
  if(!adapter){
   log('Direct serial connection without USB reset')
@@ -342,8 +342,7 @@ export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{
   await resetAdapter(adapter)
   onReset()
   log('USB reset complete. Waiting for serial driver')
-  // Reopen as soon as the replacement is visible. Retain the grace
-  // period for drivers which keep the existing port across reset.
+  // Wait for both events. A previously identified port can still be stale.
   for(let n=0;n<35&&!added.size;n++)await delay(10)
   for(let n=0;n<40;n++){
    const current=await granted()
@@ -353,12 +352,7 @@ export async function reconnect(port,adapter,serial,log,delay=wait,onReset=()=>{
    }
    const next=current[0]
    if(next&&next.connected!==false){
-    if(next===port&&((!removed&&!added.size)||(removed&&added.has(next)))){
-     if(next!==provenPort)throw Error('Could not confirm the scanner port after USB reset. Select the scanner again.')
-     log('Reconnect: original port')
-     return next
-    }
-    if(removed&&added.has(next)){
+    if(next!==port&&removed&&added.has(next)){
      log('Reconnect: replacement port')
      return next
     }

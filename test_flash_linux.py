@@ -262,6 +262,26 @@ class ProtocolTests(unittest.TestCase):
                 flash.command(link, last)
             self.assertFalse(link.writes)
 
+    def test_reset_waits_for_a_replacement_port(self):
+        for replace in (False, True):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                port = root / "tty"
+                for name in ("busnum", "devnum", "tty"):
+                    (root / name).write_text("1")
+                def reconnect(_):
+                    if replace and not (root / "old").exists():
+                        port.rename(root / "old")
+                        port.touch()
+                with patch("builtins.open", return_value=nullcontext(0)), \
+                     patch.object(flash.fcntl, "ioctl"), patch.object(flash.time, "sleep", side_effect=reconnect):
+                    if replace:
+                        flash.reset_adapter(root, port, Mock())
+                        self.assertTrue((root / "old").exists())
+                    else:
+                        with self.assertRaisesRegex(flash.FlashError, "replacement"):
+                            flash.reset_adapter(root, port, Mock())
+
     def test_changed_identity_at_restart(self):
         for serial in (True, False):
             with tempfile.TemporaryDirectory() as tmp:

@@ -210,12 +210,13 @@ Use **Export slots** with the Reports page listening at 57600 8N1. Each of three
 
 The batch skips invalid field counts, invalid descriptor indices and counts outside 1–60 using the existing no-data path. It reads recorded Live Data only. Permanent codes have no stored slot. The existing Print Data command keeps its legacy format. No new external-memory writes, vehicle requests or host commands are required for export.
 
-### Hardware checks still needed
+### M45PE16 bench results
 
-1. Confirm startup, Home, the reported build byte and LEFT recovery on a matching M45PE16 bench unit. Check large characters on the code screen and every main menu entry.
-2. With a simulator or parked vehicle, compare standard and custom ranges. Repeat with an interrupted discovery and check for missing readings. Exercise a legacy protocol and CAN independently.
-3. Save a small custom recording and a larger set. Confirm slot counts, first and last frame, correct units and the empty-slot case after a power cycle. Verify a set with more than 60 fields if available.
-4. Disconnect from the vehicle. Compare a single Print Data export with the corresponding slot in Export slots. Verify frame order, fields, empty slots and the CSV and PDF previews. Keep captures with vehicle identifiers private.
+The scanner reported build A0 and checksum F485. Startup, Home, Tool Information, menu spacing and empty playback were confirmed. Export slots sent three empty records. The emulator exercises erased playback and populated exports, including frame values and units.
+
+Both installers returned to Home after ESC and after the unattended prompt. Linux measured 30.017 seconds and the browser measured 30.021 seconds. The browser reinstall, Linux reinstall, LEFT stock restore and PC-mode reinstall each acknowledged 954 blocks. Stock booted normally. The automatic checksum retry verified F485 after each v2 reinstall.
+
+Every observed reset used a replacement port and returned `Down` (6 bytes). The installers now stop before the download handshake if the original port persists. Offline tests cover a delayed replacement, an unchanged port and both `Down` and `STDown` signatures.
 
 ## v2.0.0 development findings
 
@@ -223,7 +224,7 @@ The batch skips invalid field counts, invalid descriptor indices and counts outs
 - The updater also passes through the stock dialog routine after ESC and completion. The USB prompt calls its line renderer directly, leaving the full dialog path unchanged. Emulator tests compare that path with stock and capture all three rendered LCD lines.
 - Tool version reporting tolerates unavailable commands, including a directory named sdcc on PATH. The assembler, linker and emulator must still execute successfully.
 - Both flashers require a second U12 confirmation after a silent identification. Noise, malformed checksums and late or duplicate prompts cannot authorize a transfer. ESC and timeout send no program handshake.
-- The browser confirms adapter identity on every reset and requires proof of identity before reusing a port. A stale reset retry requires the same build. Reads wake on input. Stalled writes abort after two seconds.
+- The browser confirms adapter identity on every reset and requires a newly connected port after the original disconnects. A stale reset retry requires the same build. Reads wake on input. Stalled writes abort after two seconds.
 - Linux drains late acknowledgements before each write and checks the physical USB path and adapter identity across opens, reset and restart. The helper rejects duplicate confirmations and suppresses driver details in logs.
 - The page supports ChromeOS reset, explains the Android limitation, warns about background tabs, bounds helper polling and guides recovery on checksum mismatch. Both pages refuse framing and enforce a same-origin content security policy.
 - Reports recover slot headers after leading noise, strip undefined Windows-1252 bytes and preserve signed decimal numbers in CSV. Large previews cap at 2,000 rows while dated downloads keep the full capture. A populated emulator fixture checks field 19 and its unit.

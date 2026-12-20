@@ -242,13 +242,13 @@ for(const mode of ['unproven','recycled','same','replace','ambiguous','unknown',
  }
  const trace=[]
  const result=reconnect(old,adapter,serial,s=>trace.push(s),delay,()=>{},mode==='same'?old:null)
- if(mode==='same'||mode==='replace'){
+ if(mode==='replace'){
   await testConnection(await result,()=>{},async()=>{})
-  assert.equal(oldOpened,mode==='same')
-  assert.ok(trace.includes(mode==='same'?'Reconnect: original port':'Reconnect: replacement port'))
+  assert.equal(oldOpened,false)
+  assert.ok(trace.includes('Reconnect: replacement port'))
   assert.equal(opens,1)
  }else{
-  await assert.rejects(result,mode==='unproven'?/Could not confirm the scanner port after USB reset/:undefined)
+  await assert.rejects(result,['same','recycled','unproven'].includes(mode)?/Could not confirm the scanner port after USB reset/:undefined)
   assert.equal(opens,0)
  }
  assert.equal(writes,0)
@@ -267,6 +267,20 @@ for(const list of [[replacement],[],[{...device,serialNumber:'other'}],[device,r
 assert.ok(!diagnostic.join('').includes('fixture'))
 console.log('USB identity and log privacy passed')
 
+function replacingSerial(initial){
+ let current=initial
+ const handlers={}
+ return {
+  getPorts:async()=>[current],
+  addEventListener:(name,fn)=>handlers[name]=fn,
+  removeEventListener:name=>delete handlers[name],
+  replace(){
+   handlers.disconnect({target:current})
+   current={...initial}
+   handlers.connect({target:current})
+  }
+ }
+}
 for(const mode of ['stale','swapped','silent','other']){
  let ms=0,opens=0,resets=0,tokens=0,requests=0
  const port={
@@ -287,8 +301,8 @@ for(const mode of ['stale','swapped','silent','other']){
   },
   async close(){}
  }
- const adapter={...device,async open(){},async close(){},async reset(){resets++}}
- navigator.serial={getPorts:async()=>[port],addEventListener(){},removeEventListener(){}}
+ const adapter={...device,async open(){},async close(){},async reset(){resets++;navigator.serial.replace()}}
+ navigator.serial=replacingSerial(port)
  navigator.usb={getDevices:async()=>mode==='stale'||(resets&&mode==='swapped')?[]:[adapter]}
  await assert.rejects(transfer(port,current,bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,()=>{},
   {manifest,onIdentify:()=>true}),/Cannot confirm/)
@@ -331,9 +345,9 @@ for(const delays of [[5000,0],[4000,5000],[0]]){
   },
   async close(){}
  }
- const serial={getPorts:async()=>[port],addEventListener(){},removeEventListener(){}}
+ const serial=replacingSerial(port)
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serial}})
- const adapter={...device,async open(){},async close(){},async reset(){resets++}}
+ const adapter={...device,async open(){},async close(){},async reset(){resets++;navigator.serial.replace()}}
  navigator.usb={getDevices:async()=>{lookups++;return [adapter]}}
  const result=transfer(port,current,bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,s=>log.push(s),{manifest})
  const timeout=delays.at(-1)>0

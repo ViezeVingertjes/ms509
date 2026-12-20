@@ -126,6 +126,8 @@ class BenchTests(unittest.TestCase):
         for key, value in (("sum",None),("prompt",False),("events",[]),("blocks",953),("timeout",15)):
             with self.assertRaises(flash.FlashError):
                 page.browser_result(dict(result, **{key:value}))
+        with self.assertRaises(flash.FlashError):
+            page.browser_result(dict(result, events=["Reconnect: original port", *result["events"][1:]]))
         self.assertNotIn("capture.bin",page.pages())
         report = page.pages(b"test")
         self.assertIn(b'preview.mjs',report[""])
@@ -207,7 +209,7 @@ class BenchTests(unittest.TestCase):
     def test_loopback_handoff(self):
         import bench_browser as page
         result = dict(esc=1,timeout=30,prompt=True,blocks=954,build=160,sum=bench.V2["sum"],
-                      events=["Reconnect: original port","Download signature confirmed (STDown, 6 bytes)",
+                      events=["Reconnect: replacement port","Download signature confirmed (STDown, 6 bytes)",
                               "Confirmed 954 blocks","Sent all three completion messages"])
         mark=Mock()
         host="127.0.0.1:23456"

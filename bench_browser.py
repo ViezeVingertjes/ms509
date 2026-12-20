@@ -40,7 +40,7 @@ def browser_result(data):
     require(isinstance(log, list) and all(isinstance(s, str) and s.isprintable() for s in log),
             "Browser log missing.")
     text = "\n".join(log)
-    branch = re.search(r"Reconnect: (original|replacement) port", text)
+    branch = re.search(r"Reconnect: (replacement) port", text)
     signature = re.search(r"Download signature confirmed \((STDown|Down), (\d+) bytes\)", text)
     require(branch and signature and "Confirmed 954 blocks" in text
             and "Sent all three completion messages" in text, "Incomplete browser transfer log.")

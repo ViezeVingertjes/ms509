@@ -286,11 +286,16 @@ def reset_adapter(root, port, check):
         check()
         fcntl.ioctl(usb, 0x5514, 0)
     for _ in range(200):
-        if os.access(port, os.R_OK | os.W_OK):
-            break
+        try:
+            if os.access(port, os.R_OK | os.W_OK) and port.stat().st_ino != original:
+                check()
+                require(port.stat().st_ino != original, "Expected a replacement port after USB reset.")
+                print("Reconnect: replacement port")
+                return
+        except FileNotFoundError:
+            pass  # The device node may disappear between access and stat.
         time.sleep(.005)
-    check()
-    print("Reconnect: original port" if port.stat().st_ino == original else "Reconnect: replacement port")
+    raise FlashError("No replacement port after USB reset. Reconnect the scanner and retry.")
 
 
 def confirm_manual():
