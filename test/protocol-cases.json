@@ -1,0 +1,57 @@
+[
+  {"name": "Split Down and trailing byte", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "55aa44", "delay_ms": 0},
+    {"host": "any", "device": "6f776e", "delay_ms": 20},
+    {"host": "frame", "device": "55aa444f4e", "delay_ms": 0},
+    {"host": "any", "device": "00", "delay_ms": 50},
+    {"host": "frame", "device": "55aa444f4e", "delay_ms": 20}
+   ],
+   "expect": "ok", "log": ["954"]},
+  {"name": "STDown and block retries", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "5354446f776e00000000", "delay_ms": 0},
+    {"host": "frame", "device": "", "delay_ms": 0},
+    {"host": "frame", "device": "", "delay_ms": 0},
+    {"host": "frame", "device": "", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f4e00", "delay_ms": 0},
+    {"host": "frame", "device": "0000000000", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f4e", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": ["954"], "retries": 4},
+  {"name": "Corrupt replies with extra data", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "55aa446f776e", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f0055aa444f4e", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f0055aa444f4e", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f0055aa444f4e", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f0055aa444f4e", "delay_ms": 0},
+    {"host": "frame", "device": "55aa444f0055aa444f4e", "delay_ms": 0}
+   ],
+   "expect": "error:block 1", "log": []},
+  {"name": "No handshake reply", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "", "delay_ms": 0}
+   ],
+   "expect": "error:No (download response|reply from scanner)", "log": []},
+  {"name": "Partial Down", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "55aa44", "delay_ms": 0}
+   ],
+   "expect": "error:Unexpected", "log": []},
+  {"name": "Partial STDown", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "5354446f77", "delay_ms": 0}
+   ],
+   "expect": "error:Unexpected", "log": []},
+  {"name": "Corrupt signature", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "55aa446f7700", "delay_ms": 0}
+   ],
+   "expect": "error:Unexpected", "log": []},
+  {"name": "Invalid signature", "image": "1.9.0",
+   "steps": [
+    {"host": "55aa417574656c", "device": "00000000000000000000", "delay_ms": 0}
+   ],
+   "expect": "error:Unexpected", "log": []}
+]

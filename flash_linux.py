@@ -65,6 +65,7 @@ def transfer(port, blocks, progress=lambda count: None):
     port.reset_input_buffer()
     for i,block in enumerate(blocks):
         for retry in range(5):
+            port.reset_input_buffer()
             send(block)
             time.sleep(.04)
             ack=port.read(5)
@@ -72,18 +73,17 @@ def transfer(port, blocks, progress=lambda count: None):
                 break
             print("Retry block",i+1,flush=True)
             time.sleep(.15)
-            port.reset_input_buffer()
         else:
             raise RuntimeError(f"Stopped at block {i+1}")
         # A retry can leave two indistinguishable acknowledgments in flight.
         if retry:
             time.sleep(.55)
-            port.reset_input_buffer()
+        elif not port.in_waiting:
+            # Some adapters deliver a sixth byte just after DON.
+            time.sleep(.02)
         progress(i+1)
         if (i+1)%100==0 or i+1==len(blocks):
             print(i+1,"acknowledged",flush=True)
-        if port.in_waiting:
-            port.reset_input_buffer()
     for _ in range(3):
         send(b'\x55\xaaEND')
         time.sleep(.2)

@@ -51,25 +51,74 @@ for(const image of manifest.images)for(const signature of [[85,170,68,111,119,11
 }
 
 const bytes=new Uint8Array(await readFile(new URL('./docs/'+current.file,import.meta.url)))
-for(const response of [[],[85,170,68],[83,84,68,111,119],[85,170,68,111,119,0],Array(10).fill(0)]){
- let clock=0,controller,writes=0,closed=false
+// A host token spans eight single-byte writes. "any" adds another chunk
+// relative to the preceding write. Successful transfers default to DON.
+const cases=JSON.parse(await readFile(new URL('./test/protocol-cases.json',import.meta.url)))
+function fixture(scenario){
+ let ms=0,input,index=0,token='',closed=false
+ const events=[],writes=[],pending=[]
+ function deliver(){
+  while(pending.length&&pending[0].at<=ms)input.enqueue(pending.shift().bytes)
+ }
+ const sleep=async delay=>{ms+=delay;deliver()}
  const port={
   getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
-  async open(){},async close(){closed=true},
-  readable:new ReadableStream({start(c){controller=c}}),
-  writable:new WritableStream({write(a){
-   if(a.length===1)return
-   assert.deepEqual([...a],[85,170,65,117,116,101,108])
-   if(++writes===1&&response.length)controller.enqueue(Uint8Array.from(response))
-  }})
+  async close(){closed=true},
+  async open(){
+   closed=false
+   this.readable=new ReadableStream({start(c){input=c}})
+   this.writable=new WritableStream({write(a){
+    let host=Buffer.from(a).toString('hex')
+    if(a.length===1){
+     token+=host
+     if(token.length<16)return
+     host=token
+     token=''
+     if(!scenario.phase)return
+    }
+    writes.push(host)
+    if(a.length===69)host='frame'
+    if(index===scenario.steps.length){
+     if(scenario.expect==='ok'&&host==='frame')input.enqueue(Uint8Array.of(85,170,68,79,78))
+     return
+    }
+    assert.equal(host,scenario.steps[index].host,scenario.name)
+    do{
+     const step=scenario.steps[index++]
+     if(step.device)pending.push({at:ms+step.delay_ms,bytes:Buffer.from(step.device,'hex')})
+    }while(scenario.steps[index]?.host==='any')
+    deliver()
+   }})
+  }
  }
- const log=[]
- await assert.rejects(transfer(port,current,bytes,()=>{},async ms=>{clock+=ms},()=>clock,null,line=>log.push(line)),/No firmware blocks sent/)
- assert.ok(log.includes('Handshake requests '+writes+', reply length '+response.length))
- assert.ok(log.some(s=>s.endsWith('confirmed blocks 0')))
- assert.ok(closed&&writes>0&&writes<=500)
- assert.ok(!port.readable.locked&&!port.writable.locked)
+ return {port,sleep,now:()=>ms,log:line=>events.push(line),events,writes,check(){
+  assert.equal(index,scenario.steps.length,scenario.name)
+  assert.equal(token,'')
+  assert.ok(closed&&!port.readable.locked&&!port.writable.locked)
+  for(const line of scenario.log)assert.ok(events.some(s=>s.includes(line)),scenario.name)
+ }}
 }
+for(const scenario of cases){
+ const image=manifest.images.find(i=>i.id===scenario.image)
+ const data=new Uint8Array(await readFile(new URL('./docs/'+image.file,import.meta.url)))
+ const {port,sleep,now,log,events,writes,check}=fixture(scenario)
+ let confirmed=0
+ const result=transfer(port,image,data,n=>{confirmed=n},sleep,now,null,log)
+ if(scenario.expect==='ok'){
+  await result
+  assert.equal(confirmed,954)
+  assert.deepEqual(writes.slice(-3),Array(3).fill('55aa454e44'))
+ }else{
+  await assert.rejects(result,new RegExp(scenario.expect.slice(6)))
+  assert.equal(confirmed,0)
+  assert.ok(events.some(s=>s.endsWith('confirmed blocks 0')))
+  assert.ok(writes.length>0&&writes.length<=50)
+ }
+ assert.equal(writes.filter(s=>s.length===138).length,
+  confirmed?confirmed+(scenario.retries??0):scenario.steps.filter(s=>s.host==='frame').length)
+ check()
+}
+console.log('Shared protocol cases passed')
 for(const fail of [true,false]){
  const trace=[]
  const usb={requestDevice:async()=>({vendorId:1027,productId:24577,
@@ -127,25 +176,6 @@ for(const list of [[replacement],[],[{...device,serialNumber:'other'}],[device,r
 }
 assert.ok(!diagnostic.join('').includes('fixture'))
 console.log('USB identity and log privacy passed')
-
-{
- let clock=0,controller,tries=0
- const port={
-  getInfo:()=>({usbVendorId:1027,usbProductId:24577}),
-  async open(){},async close(){},
-  readable:new ReadableStream({start(c){controller=c}}),
-  writable:new WritableStream({write(a){
-   if(a.length===1)return
-   if(a.length===7)return controller.enqueue(Uint8Array.of(85,170,68,111,119,110))
-   assert.equal(a.length,69)
-   assert.equal(a[2]*256+a[3],0)
-   tries++
-   controller.enqueue(Uint8Array.of(85,170,68,79,0,85,170,68,79,78))
-  }})
- }
- await assert.rejects(transfer(port,current,bytes,()=>{},async ms=>{clock+=ms},()=>clock),/Unexpected reply at block 1 after 5 attempts/)
- assert.equal(tries,5)
-}
 
 for(const delays of [[5000,0],[4000,5000],[0]]){
  let ms=0,resets=0,opened=0,blocks=0,finish=0,requests=0
@@ -220,7 +250,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
  assert.equal(duplicate,false)
 }
 
-for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,'1.6.2'],[156,'1.7.0'],[157,'1.7.1'],[158,'1.8.0'],[159,'1.9.0'],[160,undefined],[0,undefined],[null,undefined],['slow','1.3.0']]){
+for(const [response,expected] of [[145,'1.1.1'],[146,'1.2.0'],[147,'1.3.0'],[148,'1.3.1'],[149,'1.4.0'],[150,'1.4.1'],[151,'1.5.0'],[152,'1.5.1'],[153,'1.6.0'],[154,'1.6.1'],[155,'1.6.2'],[156,'1.7.0'],[157,'1.7.1'],[158,'1.8.0'],[159,'1.9.0'],[160,manifest.images.find(i=>i.build===160)?.version],[0,undefined],[null,undefined],['slow','1.3.0']]){
  let ms=0,input
  const written=[]
  const port={
