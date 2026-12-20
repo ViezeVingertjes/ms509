@@ -376,3 +376,32 @@ high:
 identify:
     lcall 0x2cdf
     ljmp 0x2e25
+
+; Center the visible version with the title. Skip the three legacy spaces.
+.org 0xe1c7
+    mov r1,#0xaa
+
+; The menu formatter leaves DPTR at the NUL after "index/total" at 0370.
+; Redraw columns 92..109 before right-aligning the 3..5 character count.
+; Blank its overlap and one extra cell, including when moving back to 9/10.
+.org 0x7ad5
+    mov a,dpl
+    add a,#0x8e          ; length minus two
+    mov b,#6
+    mul ab
+    mov r4,a             ; 6, 12 or 18 blank columns
+    mov r5,#1
+    mov r7,#92
+    lcall 0xeb52
+    setb 0x06
+    mov r6,#18
+menu_divider:
+    mov a,r4
+    clr c
+    subb a,r6
+    subb a,acc
+    anl a,#0x14
+    mov r7,a
+    lcall 0xee36
+    djnz r6,menu_divider
+    mov r1,#0x70         ; R3:R2 still select XDATA page 03

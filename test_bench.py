@@ -68,8 +68,13 @@ class BenchTests(unittest.TestCase):
             with self.assertRaises(flash.FlashError):
                 bench.verify(("root","port",lambda: None))
 
-    def test_timer_candidate_upgrade(self):
-        old = dict(build=160, sum=0xF5A3, verified=False)
+    def test_candidate_upgrade(self):
+        for checksum in (0xF5A3, 0x7DDF):
+            with self.subTest(checksum=checksum):
+                self.check_upgrade(checksum)
+
+    def check_upgrade(self, checksum):
+        old = dict(build=160, sum=checksum, verified=False)
         new = dict(build=160, sum=bench.V2["sum"], verified=True)
         connection = ("root", "port", lambda: None)
         with tempfile.TemporaryDirectory() as tmp, patch.object(flash, "verify_restart", side_effect=[old,new,old]), \

@@ -26,7 +26,7 @@ Each included file is 61,056 bytes. The first 61,032 bytes contain the encoded a
 | [v1.7.1](docs/Read-My-Car-MS509-M45PE16-v1.7.1.bin) | `ba3d94d9fe34d32d57bc885d6931191c0bc996205756dddd3004091560f9c049` |
 | [v1.8.0](docs/Read-My-Car-MS509-M45PE16-v1.8.0.bin) | `b712c57f125fbcc07008d820d588d03386e862eef241844ed86069c55c5e5ab0` |
 | [v1.9.0](docs/Read-My-Car-MS509-M45PE16-v1.9.0.bin) | `2514fae1316ec5ccd2d6737a84b70010e347ca6b995effd96215412aa1b5e2e9` |
-| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `2d814ecf42567537928de78743b8949f5e88ffa06af6cd936b9288376b102b2f` |
+| [v2.0.0](docs/Read-My-Car-MS509-M45PE16-v2.0.0.bin) | `4aa809f4fce7160407ac50cda9e8231eacb6105072f538bb31ff3741ebedc900` |
 | [Original](docs/Autel-MS509-M45PE16-Stock.bin) | `d5500e5f38edada53e519207fd0f48ca65faf002bd9e912ddaac57fb322cf5df` |
 
 For offline inspection, XOR each eight-byte block with `99 41 76 57 E8 7F BF 7E`. Split each resulting byte into low then high nibbles. For each slot in `[0,11,4,15,1,10,5,14]`, take the low nibble from that slot and the high nibble from the slot XOR 8. This describes the file encoding, not an integrity check.
@@ -306,6 +306,7 @@ On 2026-12-20 the owner reported XRAM OK on the M45PE16 bench scanner. The 0xAE 
 - Git classes firmware and raw captures as binary so checkout cannot convert the CRLF bytes sent by Export.
 - ESC is consumed through key release after declining. A real-key emulator test holds ESC through the redraw and verifies Home resumes with UART listening, without opening Setup.
 - Both installers ignore a stray 7B before 7A when the running build requires confirmation. Installing from v1.9.0 still accepts the original direct reply.
+- Candidate F485 keeps the timer fix and centers the startup version under Read My Car by skipping three spaces. The menu divider leaves one blank character before the counter. Emulator tests check both text centers and the LCD columns for three to five character counters.
 - On the bench, the F5A3 candidate declined after 15.02 seconds with no key pressed. ESC worked and returned to Home. The original calculation assumed the same timer rate as the 12T emulator. Candidate 7DDF doubles the delay operand at 0x0D4C from 60 to 120. The regression test compares emulated delay costs against the physical measurement. The estimated timeout is 30.03 seconds. Both hardware checks still require an actual decline in 28–32 seconds.
 - Reports now retain imported bytes when a subsequent serial capture appends to them. Offline page tests exercise the 2,000-row cap, full CSV and raw downloads, helper confirmation, cancellation and mismatch recovery.
 

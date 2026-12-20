@@ -192,7 +192,41 @@ ds 0x98 0x98""")
     assert "Stop at 0x00e244" not in log and "Stop at 0x00970c" not in log
 
 
+def test_boot_center(rom):
+    # Stop after the real alignment routine calculates the LCD column.
+    def center(pc, expected):
+        state = read(run(memory(rom), pc, 0xb32f, dump="dx 0x4c9 0x4d1"), 0x4c9, 9)
+        start = int.from_bytes(state[3:5], "big")
+        label = rom[start:start + state[7]]
+        assert label.strip() == expected
+        left = state[8] + 6 * (len(label) - len(label.lstrip()))
+        return left + 3 * len(expected)
+
+    assert center(0xe1c7, b"v2.0.0") == center(0xe1ba, b"Read My Car") == 65
+
+
+def test_menu_gap(rom):
+    # Log the LCD command bytes and divider columns in unused emulator RAM.
+    for index, total in ((1, 8), (8, 8), (9, 10), (10, 10), (60, 60)):
+        m = memory(rom)
+        patch(m, 0xee36, "a8 60 a6 07 05 60 22")
+        init = f"set mem iram 0x60 64\nset mem xram 0x3de {index}\nset mem xram 0x3e3 {total}"
+        log = run(m, 0x7ab9, 0xb32f, init, "di 0x40 0x57\ndx 0x370 0x377\ndx 0x4c9 0x4d1")
+        text = f"{index}/{total}".encode()
+        assert read(log, 0x370, len(text)+1) == text + b"\0"
+        state = read(log, 0x4c9, 9)
+        assert state[:5] == bytes([0, 1, 1, 3, 0x70])
+        assert state[8] == 128 - 6 * len(text)
+        assert state[7] == len(text)
+        bus = bytes.fromhex("".join(re.findall(r"^0x(?:40|48|50) ((?:[0-9a-f]{2} ){8})", log, re.M)))
+        assert bus[:3] == bytes([0xb1, 0x15, 0x0d]), bus  # row 1, column 92 (+1)
+        divider = state[8] - 6 - 92
+        assert bus[3:21] == b"\x14" * divider + bytes(18 - divider), bus
+
+
 if __name__ == "__main__":
+    test_boot_center(candidate())
+    test_menu_gap(candidate())
     test_held_escape(candidate())
     old = transform((DOCS / manifest.image("1.9.0")["file"]).read_bytes()[:BODY])
     assert session(old, b"RMC-PC#")[0] == b""
