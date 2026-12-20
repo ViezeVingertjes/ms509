@@ -53,5 +53,96 @@
    "steps": [
     {"host": "55aa417574656c", "device": "00000000000000000000", "delay_ms": 0}
    ],
-   "expect": "error:Unexpected", "log": []}
+   "expect": "error:Unexpected", "log": []},
+  {"name": "Silent pre-flight", "image": "1.9.0", "phase": "identify", "build": null,
+   "steps": [
+    {"host": "00524d432d50433f", "device": "", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Unknown build", "image": "1.9.0", "phase": "identify", "build": null,
+   "steps": [
+    {"host": "00524d432d50433f", "device": "90", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Duplicate build", "image": "1.9.0", "phase": "identify", "build": null,
+   "steps": [
+    {"host": "00524d432d50433f", "device": "9f9f", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Legacy build", "image": "1.9.0", "phase": "identify", "build": 145,
+   "steps": [
+    {"host": "00524d432d50433f", "device": "91", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Current build", "image": "1.9.0", "phase": "identify", "build": 159,
+   "steps": [
+    {"host": "00524d432d50433f", "device": "9f", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Future build", "image": "1.9.0", "phase": "identify", "build": 255,
+   "steps": [
+    {"host": "00524d432d50433f", "device": "ff", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "ENTER", "image": "1.9.0", "phase": "entry", "prompts": 1,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "7a", "delay_ms": 0},
+    {"host": "any", "device": "7b", "delay_ms": 500}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "ESC", "image": "1.9.0", "phase": "entry", "prompts": 1,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "7a", "delay_ms": 0},
+    {"host": "any", "device": "7c", "delay_ms": 500}
+   ],
+   "expect": "error:Declined", "log": []},
+  {"name": "Timeout", "image": "1.9.0", "phase": "entry", "prompts": 1,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "7a", "delay_ms": 0}
+   ],
+   "expect": "error:No answer", "log": []},
+  {"name": "Noise then ENTER", "image": "1.9.0", "phase": "entry", "prompts": 1,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "00a07a7a", "delay_ms": 0},
+    {"host": "any", "device": "7b", "delay_ms": 500}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Noise then silence", "image": "1.9.0", "phase": "entry", "prompts": 1,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "00a07a7a", "delay_ms": 0},
+    {"host": "any", "device": "00", "delay_ms": 500}
+   ],
+   "expect": "error:No answer", "log": []},
+  {"name": "Scanner timeout", "image": "1.9.0", "phase": "entry", "prompts": 1,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "7a", "delay_ms": 0},
+    {"host": "any", "device": "7c", "delay_ms": 30000}
+   ],
+   "expect": "error:Declined", "log": []},
+  {"name": "Immediate entry", "image": "1.9.0", "phase": "entry", "prompts": 0,
+   "steps": [
+    {"host": "00524d432d50430a", "device": "7b", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Matching checksum", "image": "1.9.0", "phase": "verify", "verified": true, "build": 160,
+   "steps": [
+    {"host": "00524d432d504323", "device": "a01234a0", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Wrong checksum", "image": "1.9.0", "phase": "verify", "verified": false, "build": 160,
+   "steps": [
+    {"host": "00524d432d504323", "device": "a01235a0", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Wrong build", "image": "1.9.0", "phase": "verify", "verified": false, "build": 161,
+   "steps": [
+    {"host": "00524d432d504323", "device": "a11234a1", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []},
+  {"name": "Version fallback", "image": "1.9.0", "phase": "verify", "verified": null, "build": 160,
+   "steps": [
+    {"host": "00524d432d504323", "device": "", "delay_ms": 0},
+    {"host": "00524d432d50433f", "device": "a0", "delay_ms": 0}
+   ],
+   "expect": "ok", "log": []}
 ]

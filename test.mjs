@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import {transfer,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
+import {identify,enterPcMode,verifyRestart,transfer,resetAdapter,reconnect,testConnection,currentAdapter,versionAfterRestart} from './docs/serial.mjs'
 import {loadManifest,visibleImages,verify} from './docs/manifest.mjs'
 const manifest=await loadManifest(async path=>({ok:true,json:async()=>JSON.parse(await readFile(new URL('./docs/'+path,import.meta.url)))}))
 const candidate={status:'test'}
@@ -18,7 +18,7 @@ for(const image of manifest.images)for(const signature of [[85,170,68,111,119,11
   async open(){},async close(){},
   readable:new ReadableStream({start(c){controller=c}}),
   writable:new WritableStream({write(a){
-   if(a.length===1){if(!extra&&a[0]===10)controller.enqueue(Uint8Array.of(123));return}
+   if(a.length===1){if(!extra&&a[0]===63)controller.enqueue(Uint8Array.of(159));if(!extra&&a[0]===10)controller.enqueue(Uint8Array.of(123));return}
    if(a.length===7){controller.enqueue(Uint8Array.from(signature.slice(0,3)));controller.enqueue(Uint8Array.from([...signature.slice(3),...Array(extra).fill(0)]));return}
    if(a.length===5){assert.equal(n,954);assert.deepEqual([...a],[85,170,69,78,68]);end++;return}
    assert.equal(a.length,69)
@@ -37,7 +37,7 @@ for(const image of manifest.images)for(const signature of [[85,170,68,111,119,11
   }})
  }
  const events=[]
- await transfer(port,image,bytes,()=>{},async delay=>{ms+=delay},()=>ms,null,s=>events.push(s))
+ await transfer(port,image,bytes,()=>{},async delay=>{ms+=delay},()=>ms,null,s=>events.push(s),{manifest,onIdentify:()=>true})
  assert.ok(events.some(s=>s.startsWith('Download signature confirmed')))
  assert.equal(events.filter(s=>s.startsWith('Block 1 attempt')).length,extra?0:3)
  assert.ok(events.includes('Confirmed 954 blocks'))
@@ -102,8 +102,36 @@ for(const scenario of cases){
  const image=manifest.images.find(i=>i.id===scenario.image)
  const data=new Uint8Array(await readFile(new URL('./docs/'+image.file,import.meta.url)))
  const {port,sleep,now,log,events,writes,check}=fixture(scenario)
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serial:{getPorts:async()=>[port]}}})
+ if(scenario.phase==='identify'){
+  assert.deepEqual(await identify(port,log,sleep,now,manifest),scenario.build===null?null:{build:scenario.build})
+  assert.equal(writes.length,1)
+  check()
+  continue
+ }
+ if(scenario.phase==='entry'){
+  let prompts=0
+  const result=enterPcMode(port,image,log,sleep,now,()=>prompts++)
+  if(scenario.expect==='error:No answer'){
+   await assert.rejects(result,/No answer from the scanner. Nothing was erased/)
+   assert.ok(now()>=35000&&now()<37000)
+  }else assert.equal(await result,scenario.expect==='ok'?'entered':'declined')
+  assert.equal(prompts,scenario.prompts)
+  assert.equal(writes.length,1)
+  check()
+  continue
+ }
+ if(scenario.phase==='verify'){
+  const target={...image,version:'2.0.0',build:160,sum:4660,checksum:true}
+  const result=await verifyRestart(port,target,log,{...manifest,images:[target]},sleep,now)
+  assert.equal(result.verified,scenario.verified)
+  assert.equal(result.build,scenario.build)
+  assert.equal(writes.length,scenario.steps.length)
+  check()
+  continue
+ }
  let confirmed=0
- const result=transfer(port,image,data,n=>{confirmed=n},sleep,now,null,log)
+ const result=transfer(port,image,data,n=>{confirmed=n},sleep,now,null,log,{manifest,onIdentify:()=>true})
  if(scenario.expect==='ok'){
   await result
   assert.equal(confirmed,954)
@@ -119,6 +147,30 @@ for(const scenario of cases){
  check()
 }
 console.log('Shared protocol cases passed')
+for(const [response,error] of [['7a7c',/Declined on the scanner/],['7a',/No answer/],['00a07a7a',/No answer/],['',/No answer/],[null,/Confirm/],['7a7b',/No reply from scanner/]]){
+ const steps=[{host:'00524d432d50433f',device:response===null?'':'a0',delay_ms:0}]
+ if(response!==null)steps.push({host:'00524d432d50430a',device:response,delay_ms:0})
+ const {port,sleep,now,log,writes,check}=fixture({phase:'flow',steps,log:[]})
+ let prompts=0
+ const result=transfer(port,current,bytes,()=>{},sleep,now,null,log,{manifest,onPrompt:()=>prompts++})
+ await assert.rejects(result,e=>{
+  assert.match(e.message,error)
+  assert.equal(Boolean(e.declined),response==='7a7c')
+  return true
+ })
+ assert.equal(prompts,Number(Boolean(response?.includes('7a'))))
+ assert.equal(writes.some(h=>h==='55aa417574656c'),response==='7a7b')
+ check()
+}
+for(const reply of ['a01234','a01234a1','a01234a000']){
+ const {port,sleep,now,log,writes,check}=fixture({phase:'verify',steps:[
+  {host:'00524d432d504323',device:reply,delay_ms:0}
+ ],log:[]})
+ navigator.serial.getPorts=async()=>[port]
+ await assert.rejects(verifyRestart(port,{...current,checksum:true},log,manifest,sleep,now),/Invalid checksum/)
+ assert.equal(writes.length,1)
+ check()
+}
 for(const fail of [true,false]){
  const trace=[]
  const usb={requestDevice:async()=>({vendorId:1027,productId:24577,
@@ -195,6 +247,7 @@ for(const delays of [[5000,0],[4000,5000],[0]]){
      assert.equal(a.length,1)
      cmd.push(a[0])
      if(cmd.length===8){
+      if(cmd[7]===63){input.enqueue(Uint8Array.of(159));cmd.length=0;return}
       assert.deepEqual(cmd,[0,82,77,67,45,80,67,10])
       input.enqueue(Uint8Array.of(123))
      }
@@ -213,7 +266,7 @@ for(const delays of [[5000,0],[4000,5000],[0]]){
  const serial={getPorts:async()=>[port],addEventListener(){},removeEventListener(){}}
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{serial}})
  const adapter={...device,async open(){},async close(){},async reset(){resets++}}
- const result=transfer(port,current,bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,s=>log.push(s))
+ const result=transfer(port,current,bytes,()=>{},async t=>{ms+=t},()=>ms,adapter,s=>log.push(s),{manifest})
  const timeout=delays.at(-1)>0
  if(timeout)await assert.rejects(result,/delayed twice/)
  else await result
@@ -244,7 +297,7 @@ console.log('Automatic PC mode, delayed reset recovery and repeated timeout pass
  await assert.rejects(transfer(port,current,bytes,()=>{},async ms=>{
   clock+=ms
   if(duplicate&&ms>=500){ack();duplicate=false}
- },()=>clock),/No reply at block 2/)
+ },()=>clock,null,()=>{},{manifest,onIdentify:()=>true}),/No reply at block 2/)
  assert.equal(first,2)
  assert.equal(second,5)
  assert.equal(duplicate,false)

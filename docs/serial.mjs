@@ -15,7 +15,7 @@ export async function resetAdapter(device){
  finally{await device.close().catch(()=>{})}
 }
 
-export async function transfer(port,image,bytes,update,sleep=wait,now=()=>performance.now(),adapter=null,log=()=>{}){
+export async function transfer(port,image,bytes,update,sleep=wait,now=()=>performance.now(),adapter=null,log=()=>{},hooks={}){
  await verify(bytes,image)
  log('Image SHA-256 verified, '+bytes.length+' bytes')
  if(adapter){
@@ -23,7 +23,7 @@ export async function transfer(port,image,bytes,update,sleep=wait,now=()=>perfor
   const granted=(await serial.getPorts()).filter(matches)
   if(granted.length!==1||granted[0]!==port)throw Error('Cannot confirm scanner port')
   for(let trial=0;trial<2;trial++){
-   await session(port,bytes,update,sleep,now,log,'entry')
+   await session(port,bytes,update,sleep,now,log,'entry',undefined,hooks)
    let resetAt
    port=await reconnect(port,adapter,serial,log,sleep,()=>{resetAt=now()})
    const result=await session(port,bytes,update,sleep,now,log,'program',resetAt)
@@ -32,11 +32,11 @@ export async function transfer(port,image,bytes,update,sleep=wait,now=()=>perfor
   }
   throw Error('Connection delayed twice. Keep the tab visible and retry. No firmware blocks sent.')
  }
- await session(port,bytes,update,sleep,now,log,'both')
+ await session(port,bytes,update,sleep,now,log,'both',undefined,hooks)
  return port
 }
 
-async function session(port,bytes,update,sleep,now,log,mode,resetAt){
+async function session(port,bytes,update,sleep,now,log,mode,resetAt,hooks={}){
  await openPort(port,log)
  let reader,writer
  try{
@@ -82,31 +82,68 @@ async function session(port,bytes,update,sleep,now,log,mode,resetAt){
    if(mode!=='program'){
      await sleep(600)
      if(buf.length)throw Error('Unexpected data before request')
-     if(mode==='version'){
-       for(const b of [0,82,77,67,45,80,67,63]){
+     async function command(last){
+       for(const b of [0,82,77,67,45,80,67,last]){
          if(failure)throw failure
+         if(buf.length)throw Error("Unexpected data before request completed. Nothing was sent beyond this request.")
          await send([b])
-         await sleep(80)
+         if(b!==last)await sleep(80)
        }
-       const reply=await receive(1,650)
-       if(!buf.length)return reply[0]
-       return
      }
-     update(0,'Requesting PC mode')
-     // The home screen polls the UART between keypad scans.
-     for(const b of [0,82,77,67,45,80,67,10]){
-       if(failure)throw failure
-       await send([b])
-       await sleep(80)
+     async function identifyHome(){
+       await command(63)
+       // Keep listening through the reply window to reject duplicate bytes.
+       const reply=await receive(2,440)
+       const build=reply[0]
+       const manifest=hooks.manifest
+       const known=!manifest||manifest.images.some(i=>i.build===build)||manifest.legacyBuilds?.[build]
+       if(reply.length===1&&build>=0x91&&(known||build>=0xa0))return {build}
+       if(reply.length){
+         if(mode!=='identify')throw Error('Unexpected identification reply. Nothing was erased.')
+         log('Ignoring unexpected identification reply')
+       }
+       return null
      }
-     const entry=await receive(1,350)
-     if(entry.length){
-       if(entry[0]!==0x7b||buf.length)throw Error('Unexpected PC mode confirmation. No update started.')
-       log('Automatic PC mode confirmed')
-       await sleep(750)
-     }else log('No automatic confirmation. Checking manual PC mode')
+     async function requestEntry(){
+       update(0,'Requesting PC mode')
+       await command(10)
+       let prompted=false,end=now()+35000
+       while(now()<end){
+         const [byte]=await receive(1,end-now())
+         if(byte===0x7b){
+           log('Automatic PC mode confirmed')
+           await sleep(750)
+           if(buf.length)throw Error('Unexpected input before update. No update started.')
+           return 'entered'
+         }
+         if(byte===0x7c)return 'declined'
+         if(byte===0x7a&&!prompted){
+           prompted=true
+           end=now()+35000
+           hooks.onPrompt?.()
+         }else if(byte!==undefined)log('Ignoring unexpected PC mode reply')
+       }
+       throw Error('No answer from the scanner. Nothing was erased.')
+     }
+     if(mode==='checksum'){
+       await command(35)
+       const reply=await receive(5,2500)
+       if(!reply.length)return null
+       if(reply.length!==4||reply[0]!==reply[3])throw Error('Invalid checksum reply.')
+       return {build:reply[0],sum:reply[1]*256+reply[2]}
+     }
+     if(mode==='request')return await requestEntry()
+     const identity=await identifyHome()
+     if(mode==='identify')return identity
+     const accepted=await hooks.onIdentify?.(identity)
+     if(!identity&&accepted!==true)throw Error('Confirm the U12 chip before continuing.')
      if(buf.length)throw Error('Unexpected input before update. No update started.')
-     if(mode==='entry')return
+     if(identity&&await requestEntry()==='declined'){
+       const error=Error('Declined on the scanner. Nothing was erased.')
+       error.declined=true
+       throw error
+     }
+     if(mode==='entry')return identity
    }
    if(mode==='program'){
     const gap=now()-resetAt
@@ -305,15 +342,53 @@ export async function currentAdapter(selected,usb,log){
  return same[0]
 }
 
+export function identify(port,log,sleep=wait,now=()=>performance.now(),manifest){
+ return session(port,null,()=>{},sleep,now,log,'identify',undefined,{manifest})
+}
+
+export function enterPcMode(port,image,log,sleep=wait,now=()=>performance.now(),onPrompt){
+ return session(port,null,()=>{},sleep,now,log,'request',undefined,{onPrompt})
+}
+
+async function samePort(port){
+ const ports=(await navigator.serial.getPorts()).filter(matches)
+ return ports.length===1&&ports[0]===port
+}
+
+export async function checksumAfterRestart(port,log,sleep=wait,now=()=>performance.now()){
+ await sleep(3500)
+ if(!await samePort(port))throw Error('Cannot confirm scanner port after restart.')
+ return session(port,null,()=>{},sleep,now,log,'checksum')
+}
+
+function versionFor(manifest,build){
+ return manifest.images.find(i=>i.build===build)?.version??manifest.legacyBuilds?.[build]
+}
+
 // Never issue an update handshake while checking a restart.
-export async function versionAfterRestart(port,log,manifest,sleep=wait,now=()=>performance.now()){
+async function buildAfterRestart(port,log,manifest,sleep,now){
  for(const pause of [3500,1200,1200]){
   await sleep(pause)
-  const ports=(await navigator.serial.getPorts()).filter(matches)
-  if(ports.length!==1||ports[0]!==port)return
-  const result=await session(port,null,()=>{},sleep,now,log,'version')
-  const version=manifest.images.find(i=>i.build===result)?.version??manifest.legacyBuilds[result]
-  if(version)return version
+  if(!await samePort(port))return null
+  const result=await identify(port,log,sleep,now,manifest)
+  if(result&&versionFor(manifest,result.build))return result.build
   log('No recognized version on this check')
  }
+ return null
+}
+
+export async function versionAfterRestart(port,log,manifest,sleep=wait,now=()=>performance.now()){
+ const build=await buildAfterRestart(port,log,manifest,sleep,now)
+ return build===null?undefined:versionFor(manifest,build)
+}
+
+export async function verifyRestart(port,image,log,manifest,sleep=wait,now=()=>performance.now()){
+ if(image.checksum){
+  const result=await checksumAfterRestart(port,log,sleep,now)
+  if(result)return {...result,version:versionFor(manifest,result.build),
+   verified:result.build===image.build&&result.sum===image.sum}
+  log('No checksum reply. Checking the build instead.')
+ }
+ const build=await buildAfterRestart(port,log,manifest,sleep,now)
+ return {build,sum:null,verified:null,version:build===null?undefined:versionFor(manifest,build)}
 }
