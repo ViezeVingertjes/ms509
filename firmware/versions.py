@@ -139,7 +139,8 @@ def verify():
     run("firmware/test_playback.py")
     run("firmware/test_export.py")
     run("-m", "unittest", "firmware/test_checks.py", "firmware/test_repo.py",
-        "firmware/test_repack.py", "firmware/test_recovery.py")
+        "firmware/test_repack.py", "firmware/test_recovery.py",
+        "firmware/test_csp.py", "firmware/test_sums.py")
     for entry in manifest.load()["images"]:
         if entry["version"] is not None:
             run("test_discovery.py", entry["version"])

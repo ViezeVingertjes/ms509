@@ -1,0 +1,55 @@
+name: Verify
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    env:
+      MS509_UCSIM: s51
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Install pinned SDCC and uCsim
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y binutils
+          curl -fsSL --retry 3 -o sdcc.tar.bz2 \
+            https://downloads.sourceforge.net/project/sdcc/sdcc-linux-amd64/4.5.0/sdcc-4.5.0-amd64-unknown-linux2.5.tar.bz2
+          echo '3395722e3f8a31ce6a14c75fc419f586a3573b939f85efee5c88cdd35820a240  sdcc.tar.bz2' | sha256sum --check
+          mkdir compiler
+          tar -xjf sdcc.tar.bz2 -C compiler --strip-components=1
+          # Use the same ucsim_51 binary as the offline tests, under its legacy name.
+          curl -fsSL --retry 3 -o ucsim.deb \
+            https://archive.ubuntu.com/ubuntu/pool/universe/s/sdcc/sdcc-ucsim_4.5.0+dfsg-4_amd64.deb
+          echo '1cbee1de1d201e73d58f92bddf4d1b0ae9666f5ac37c420031f45eb0e6981a39  ucsim.deb' | sha256sum --check
+          dpkg-deb -x ucsim.deb simulator
+          ln -s ucsim_51 simulator/usr/bin/s51
+          echo "$PWD/compiler/bin" >> "$GITHUB_PATH"
+          echo "$PWD/simulator/usr/bin" >> "$GITHUB_PATH"
+      - name: Rebuild firmware and run offline tests
+        run: |
+          set -euo pipefail
+          sdcc -v 2>&1 | grep -Fw '4.5.0'
+          s51 -v 2>&1 | grep -Fw '0.8.15'
+          python3 firmware/versions.py --verify
+          node test.mjs
+          node test_reports.mjs
+          python3 test_flash_linux.py
+          jq -er '.images[].id' docs/versions.json | while IFS= read -r id; do
+            python3 flash_linux.py --check --version "$id"
+          done
+          python3 firmware/sums.py > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SHA256SUMS
+          path: SHA256SUMS
+          if-no-files-found: error
